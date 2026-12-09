@@ -97,7 +97,7 @@ let VO_AUDIO=null;
 function speakLine(who,text){if(!SETTINGS.voice||!AUDIO.settings.sound)return;stopSpeech();
   const clean=String(text).replace(/<[^>]+>/g,''),f=typeof VO_LINES!=='undefined'&&VO_LINES[clean];
   if(f){try{VO_AUDIO=new Audio('assets/audio/vo/'+f);VO_AUDIO.volume=.95;VO_AUDIO.play().catch(()=>{});return;}catch(e){}}
-  if(!('speechSynthesis' in window))return;
+  return; /* robotic browser voices removed: only recorded performances play */
   try{const c=VOICE_CAST[who]||{pitch:1,rate:1,f:0};const u=new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g,''));
     const seed=Object.keys(VOICE_CAST).indexOf(who);u.voice=pickVoice(c.f,Math.max(0,seed));u.pitch=c.pitch;u.rate=c.rate;u.volume=.9;speechSynthesis.speak(u);}catch(e){}}
 function stopSpeech(){try{if(VO_AUDIO){VO_AUDIO.pause();VO_AUDIO=null;}if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}}

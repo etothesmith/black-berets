@@ -1,4 +1,5 @@
 /* =====================================================================
+if(!store.get("voice_v2",false)){SETTINGS.voice=false;try{saveSettings();}catch(e){}store.set("voice_v2",true);}
    HOME PAGE · full-bleed crew key art, title lockup, menu, roster strip
    Replaces showTitle() and dresses the cold open.
    ===================================================================== */

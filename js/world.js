@@ -46,7 +46,7 @@ const BARKS={
   vchat:['Long shift, sugar?','Got a light?','The boss wants a word…','You hear about the cook?']
 };
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const SETTINGS=Object.assign({grain:true,voice:true,narrate:false,minimap:true,cbCones:false,diff:'veteran',cones:true,sound:true,music:true,haptics:true,danger:true,dialogue:true,tour:true},store.get('settings',{}));
+const SETTINGS=Object.assign({grain:true,voice:false,narrate:false,minimap:true,cbCones:false,diff:'veteran',cones:true,sound:true,music:true,haptics:true,danger:true,dialogue:true,tour:true},store.get('settings',{}));
 const saveSettings=()=>store.set('settings',SETTINGS);
 
 let G=null,MISSION=null,RS=null;
