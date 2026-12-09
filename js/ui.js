@@ -302,9 +302,9 @@ function showTitle(){
     <div class="row" style="flex-direction:column"><button class="btn big" id="tPlay">Campaign</button>
     <div class="row" style="margin:0"><button class="btn wide" id="tHelp">How to play</button><button class="btn wide" id="tSet">Settings</button></div>
     <div class="row" style="margin:0"><button class="btn wide" id="tCrew">Crew &amp; Skills</button><button class="btn wide" id="tStory">Prologue</button></div>
-    <button class="btn" id="tDos">Dossier</button><button class="btn" id="tArt">Art slots (${ART.count}/${ART.slots.length} filled)</button></div></div>`,
+    <button class="btn" id="tDos">Dossier</button><button class="btn" id="tLb">Leaderboard</button><button class="btn" id="tArt">Art slots (${ART.count}/${ART.slots.length} filled)</button></div></div>`,
     ART.ui.title?`linear-gradient(#0003,#000b),url(${ART.ui.title.src})`:'');
-  btn('tPlay',showMissions);btn('tCrew',()=>showCrew(showTitle));btn('tStory',()=>showScene(PROLOGUE,{title:'PROLOGUE',after:showTitle}));btn('tHelp',()=>showHelp(showTitle));btn('tSet',()=>showSettings(showTitle));btn('tArt',()=>showArtSlots(showTitle));btn('tDos',()=>showDossier(showTitle));
+  btn('tPlay',showMissions);btn('tCrew',()=>showCrew(showTitle));btn('tStory',()=>showScene(PROLOGUE,{title:'PROLOGUE',after:showTitle}));btn('tHelp',()=>showHelp(showTitle));btn('tSet',()=>showSettings(showTitle));btn('tArt',()=>showArtSlots(showTitle));btn('tDos',()=>showDossier(showTitle));btn('tLb',()=>showBoard(showTitle));
 }
 function showMissions(){
   UI.mode='menu';const pr=progress();
@@ -364,12 +364,14 @@ function endMission(win){
       pr[MISSION.id]={stars:Math.max(p.stars||0,stars),best:p.best?Math.min(p.best,G.time):G.time,mercy:!!(p.mercy||mercy)};store.set('progress',pr);
       const gain=meritEarned()-m0;
       starsHtml_m=(mercy?'<div style="font-size:13px;color:#7fe06b">✊ No lives taken: +1 merit</div>':'')+(gain>0?`<div style="margin-top:6px;color:#ffcf6a;font-weight:bold">+${gain} merit · ${meritFree()} to spend in Crew &amp; Skills</div>`:'');
-      starsHtml=`<div style="font-size:30px">${starStr(stars,st.stars.length)}</div>${st.labels.map((l,i)=>`<div style="font-size:13px;color:${st.stars[i]?'#ffcf6a':'#6d7f92'}">${st.stars[i]?'★':'☆'} ${l}</div>`).join('')}`;}
+      starsHtml=`<div style="font-size:30px">${starStr(stars,st.stars.length)}</div>${st.labels.map((l,i)=>`<div style="font-size:13px;color:${st.stars[i]?'#ffcf6a':'#6d7f92'}">${st.stars[i]?'★':'☆'} ${l}</div>`).join('')}`;
+      if(!MISSION.training){const mid=MISSION.id,tt=G.time;setTimeout(()=>submitScore(mid,stars,tt,mercy).then(r=>{const el=$('eScore');if(!el)return;if(!r)return;
+        el.innerHTML=r.error?'Score '+r.score.toLocaleString()+' · could not post online':('Score <b>'+r.score.toLocaleString()+'</b>'+(r.improved?' · new personal best posted to the leaderboard':' · your best: '+r.best.toLocaleString()));}),50);}}
     const nxt=win&&MISSIONS[G.mi+1];
     screen(`<div class="panel" style="text-align:center;max-width:460px">
       <h2 style="color:${win?'#7fe06b':'#ff5a4a'};font-size:30px">${win?'MISSION COMPLETE':'MISSION FAILED'}</h2>
       <p>${win?(MISSION.debrief||'Mission accomplished.'):'The squad was caught out. Rewind a few seconds, or go back to your last save or checkpoint.'}</p>
-      ${starsHtml}${starsHtml_m}
+      ${starsHtml}${starsHtml_m}${win&&!MISSION.training?`<div id="eScore" style="margin-top:6px;font-size:14px;color:#ffcf6a">Score ${missionScore(stars,G.time,!MISSION.training&&G.stats.lethal===0).toLocaleString()}</div>`:''}
       ${win&&!MISSION.training?`<div style="margin-top:8px">Rank</div><div class="rank">${rankTitle()[0]}</div><div style="font-size:12px;color:#9fb0c2">${rankTitle()[1]}</div>`:''}
       <div class="stat"><span>Time</span><b>${fmtT(G.time)}</b><span>Guards neutralized</span><b>${G.stats.kills}</b><span>Knocked out / tied up</span><b>${G.stats.ko} / ${G.stats.ties}</b><span>Bodies stashed</span><b>${G.stats.stash}</b><span>Silent takedowns</span><b>${G.stats.silent}</b><span>Best silent chain</span><b>×${G.stats.chain||0}</b><span>Alarms raised</span><b>${G.stats.alarms}</b><span>Shots fired</span><b>${G.stats.shots}</b><span>Intel found</span><b>${G.stats.intel}/${(MISSION.items||[]).filter(i=>i.kind==='intel').length}</b><span>Rewinds used</span><b>${RS.rewinds}</b></div>
       <div class="row" style="flex-direction:column">
@@ -409,7 +411,7 @@ function showSettings(back){
   const tg=(k,l,d)=>`<label class="toggle"><span>${l}<br><small style="color:#7d8ea0">${d}</small></span><input type="checkbox" data-k="${k}" ${SETTINGS[k]?'checked':''} style="width:24px;height:24px"></label>`;
   screen(`<div class="panel" style="max-width:480px"><h2>SETTINGS</h2>
     ${tg('cones','Show all vision cones','Off: only alert guards, or guards you Watch')}${tg('danger','Red danger path','Mark where a planned path would be seen')}
-    ${tg('dialogue','Radio dialogue','Story chatter from HQ and the squad')}${tg('tour','Mission flyover','Camera tour of the objectives at mission start')}${tg('sound','Sound effects','')}${tg('music','Adaptive music','Synth score that tenses up when guards get suspicious')}${tg('minimap','Minimap radar','Tap it to move the camera (M)')}${tg('cbCones','Colorblind-safe cones','Blue, orange and magenta instead of green, yellow and red')}${tg('haptics','Vibration','Android phones')}
+    ${tg('dialogue','Radio dialogue','Story chatter from HQ and the squad')}${tg('tour','Mission flyover','Camera tour of the objectives at mission start')}${tg('sound','Sound effects','')}${tg('music','Adaptive music','1969 funk groove that tightens up when guards get suspicious')}${tg('voice','Voice acting','Characters speak their radio and story lines aloud')}${tg('narrate','Narrator','Reads the story narration aloud too')}${tg('minimap','Minimap radar','Tap it to move the camera (M)')}${tg('cbCones','Colorblind-safe cones','Blue, orange and magenta instead of green, yellow and red')}${tg('haptics','Vibration','Android phones')}
     <h3>DEFAULT DIFFICULTY</h3><div class="seg" id="dS">${Object.entries(DIFFS).map(([k,d])=>`<button data-k="${k}" class="${SETTINGS.diff===k?'on':''}">${d.name}</button>`).join('')}</div>
     <div class="row"><button class="btn big" id="sB">Done</button><button class="btn" id="sR">Reset progress</button></div></div>`);
   OV.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{SETTINGS[i.dataset.k]=i.checked;saveSettings();AUDIO.settings.sound=SETTINGS.sound;AUDIO.settings.music=SETTINGS.music;AUDIO.settings.haptics=SETTINGS.haptics;setSoundOn(SETTINGS.sound);if(G&&i.dataset.k==='cones')G.showCones=i.checked;});
@@ -428,11 +430,11 @@ UI.dlgQ=[];UI.dlg=null;
 function queueDialogue(lines){if(!SETTINGS.dialogue)return;UI.dlgQ.push(...lines);if(!UI.dlg)nextDialogue();}
 function nextDialogue(){
   const l=UI.dlgQ.shift();const box=$('dlg');if(!l){closeDialogue();return;}
-  const sp=speaker(l.who);UI.dlg={l,t:0,dur:Math.max(3.2,l.text.length*.055+1.2),shown:0};
+  const sp=speaker(l.who);UI.dlg={l,t:0,dur:Math.max(3.2,l.text.length*.055+1.2),shown:0};speakLine(l.who,l.text);
   box.style.setProperty('--spk',sp.color);$('dlgName').textContent=sp.name;$('dlgText').textContent='';drawPortrait(box.querySelector('canvas'),l.who,false);
   box.classList.add('open');sfx('radio');
 }
-function closeDialogue(){UI.dlg=null;UI.dlgQ=[];$('dlg').classList.remove('open');}
+function closeDialogue(){stopSpeech();UI.dlg=null;UI.dlgQ=[];$('dlg').classList.remove('open');}
 function advanceDialogue(){if(!UI.dlg)return;if(UI.dlg.shown<UI.dlg.l.text.length){UI.dlg.shown=UI.dlg.l.text.length;$('dlgText').textContent=UI.dlg.l.text;UI.dlg.t=Math.max(UI.dlg.t,UI.dlg.dur-1.5);}else nextDialogue();}
 function updateDialogue(dt){const d=UI.dlg;if(!d)return;d.t+=dt;const n=Math.min(d.l.text.length,Math.floor(d.t*48));if(n!==d.shown){d.shown=n;$('dlgText').textContent=d.l.text.slice(0,n);}if(d.t>d.dur)nextDialogue();}
 $('dlg').addEventListener('click',e=>{e.stopPropagation();advanceDialogue();});
@@ -462,10 +464,10 @@ function showMissions(){
     <div class="map"><canvas width="800" height="600"></canvas>${MISSIONS.map((m,i)=>{const p=pr[m.id]||{};const st=unlocked(i)?(p.stars?'done':''):'locked';
       return`<button class="pin ${st}" data-i="${i}" style="left:${m.mapPos[0]*100}%;top:${m.mapPos[1]*100}%">${m.no}<span>${m.name} ${p.stars?'★'.repeat(p.stars):''}</span></button>`;}).join('')}</div>
     ${MISSIONS.map((m,i)=>{const p=pr[m.id]||{},max=m.training?1:3,ok=unlocked(i);const hdr=(i===0||MISSIONS[i-1].arc!==m.arc)?`<h3>${m.arc==='II'?'PART II · ALL POWER TO THE PEOPLE':'PART I · THE BREAKFAST WAR'}</h3>`:'';return hdr+`<button class="mcard" data-i="${i}" ${ok?'':'style="opacity:.5"'}><div class="no">${m.no}</div><div><b>${m.name}${ok?'':' 🔒'}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''} ${(m.items||[]).some(it=>it.kind==='intel')?`<span>· intel ${(m.items||[]).filter(it=>it.kind==='intel'&&store.get('dossier',{})[it.id]).length}/${(m.items||[]).filter(it=>it.kind==='intel').length}</span>`:''}</div></button>`;}).join('')}
-    <div class="row"><button class="btn" id="mBack">Back</button><button class="btn" id="mCrew">Crew &amp; Skills (${meritFree()} merit)</button><button class="btn" id="mDos">Dossier</button></div></div>`);
+    <div class="row"><button class="btn" id="mBack">Back</button><button class="btn" id="mCrew">Crew &amp; Skills (${meritFree()} merit)</button><button class="btn" id="mDos">Dossier</button><button class="btn" id="mLb">Leaderboard</button></div></div>`);
   drawWorldMap(OV.querySelector('.map canvas'));
   OV.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ac();const i=+b.dataset.i;if(!unlocked(i)){toast('Finish the previous mission first.');return;}sfx('ui');showBriefing(i);});
-  btn('mBack',showTitle);btn('mCrew',()=>showCrew(showMissions));btn('mDos',()=>showDossier(showMissions));
+  btn('mBack',showTitle);btn('mCrew',()=>showCrew(showMissions));btn('mDos',()=>showDossier(showMissions));btn('mLb',()=>showBoard(showMissions));
 }
 function showDossier(back){
   const dos=store.get('dossier',{});const all=MISSIONS.flatMap(m=>(m.items||[]).filter(i=>i.kind==='intel').map(i=>({...i,m})));
@@ -504,8 +506,8 @@ function showScene(lines,opts){
       <div>${sp?`<b style="color:${sp.color}">${sp.name}</b>`:''}<p>${l.text}</p></div></div>
       <div class="scDots">${lines.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
       <div class="row"><button class="btn big wide" id="scN">${i<lines.length-1?'Next':'Continue'}</button><button class="btn" id="scS">Skip</button></div></div>`);
-    const cn=OV.querySelector('canvas[data-k]');if(cn)drawPortrait(cn,cn.dataset.k,false);
-    btn('scN',()=>{i++;if(i>=lines.length){opts.after&&opts.after();}else draw();});btn('scS',()=>{opts.after&&opts.after();});
+    const cn=OV.querySelector('canvas[data-k]');if(cn)drawPortrait(cn,cn.dataset.k,false);if(l.who)speakLine(l.who,l.text);else if(SETTINGS.narrate)speakLine('narrator',l.text);else stopSpeech();
+    btn('scN',()=>{i++;if(i>=lines.length){opts.after&&opts.after();}else draw();});btn('scS',()=>{stopSpeech();opts.after&&opts.after();});
     OV.querySelector('.scBody').onclick=()=>{ac();i++;if(i>=lines.length){opts.after&&opts.after();}else draw();};};
   draw();
 }

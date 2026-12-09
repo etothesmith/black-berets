@@ -50,6 +50,12 @@ function musNote(f,t,dur,type,gain,dest){const a=AUDIO.ctx;const o=a.createOscil
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest||AUDIO.master);o.start(t);o.stop(t+dur+.05);}
 function musHat(t,gain){const a=AUDIO.ctx,len=Math.floor(a.sampleRate*.05),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
   const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(AUDIO.master);s.start(t);}
+function musKick(t,gain){const a=AUDIO.ctx,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);
+  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g);g.connect(AUDIO.master);o.start(t);o.stop(t+.25);}
+function musSnare(t,gain){const a=AUDIO.ctx,len=Math.floor(a.sampleRate*.14),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;f.Q.value=.8;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(AUDIO.master);s.start(t);}
+/* 1969 funk: a syncopated bass riff in E minor pentatonic, kick on 1 and the "a" of 2, snare on 2 and 4 */
+const FUNK_BASS=[0,null,null,0,null,12,null,10,7,null,null,7,null,5,3,null];
 function musicTick(){
   const a=AUDIO.ctx;const want=SETTINGS.music&&AUDIO.settings.sound&&!ART.audio.music_mission;const lvl=want?musicLevel():-1;
   if(!a||lvl<0){if(MUS.drone){try{MUS.drone.g.gain.setTargetAtTime(0,a.currentTime,.4);const d=MUS.drone;setTimeout(()=>{try{d.o1.stop();d.o2.stop();}catch(e){}},1500);}catch(e){}MUS.drone=null;}return;}
@@ -59,7 +65,10 @@ function musicTick(){
   const D=MUS.drone;D.g.gain.setTargetAtTime([.03,.04,.05][lvl],a.currentTime,.8);D.f.frequency.setTargetAtTime([240,420,900][lvl],a.currentTime,.6);
   const bpm=[72,92,128][lvl],st=60/bpm/2;
   while(MUS.next<a.currentTime+.25){const t=MUS.next,s=MUS.step++,bar=Math.floor(s/16)%4,root=[0,0,-2,-5][bar];
-    if(s%8===0)musNote(55*Math.pow(2,root/12),t,st*7,'triangle',.09);
+    const b=FUNK_BASS[s%16];
+    if(b!==null)musNote(41.2*Math.pow(2,(b+root)/12),t,st*(lvl===2?.8:1.4),'triangle',[.11,.12,.1][lvl]);
+    if(s%16===0||s%16===7||(lvl>=1&&s%16===10))musKick(t,[.18,.24,.28][lvl]);
+    if(s%8===4)musSnare(t,[.05,.08,.11][lvl]);
     if(lvl>=1&&s%2===0)musNote(110*Math.pow(2,(root+(s%4===0?0:7))/12),t,st*.9,'square',.025);
     if(lvl>=1&&s%4===2)musHat(t,.04);
     if(lvl===2&&s%2===1)musHat(t,.05);
@@ -76,3 +85,15 @@ function photoMode(on){UI.photo=on;if(on){setHUD(false);$('photoX').style.displa
 function coneRGBSafe(g){return g.state==='alert'?'255,90,200':(g.state==='suspicious'||g.state==='body')?'255,180,40':'80,160,255';}
 addEventListener('load',()=>{const m=document.getElementById('mini');if(m){m.addEventListener('pointerdown',e=>e.stopPropagation());m.addEventListener('pointerup',miniTap);}
   const x=document.getElementById('photoX');if(x)x.addEventListener('click',e=>{e.stopPropagation();photoMode(false);});});
+
+/* ---------- spoken radio lines (browser voices, no download needed) ---------- */
+const VOICE_CAST={overlord:{pitch:.95,rate:1,f:1},vale:{pitch:.7,rate:.92,f:0},gaunt:{pitch:.8,rate:.95,f:0},
+  hawk:{pitch:.75,rate:.98,f:0},ghost:{pitch:1.15,rate:1.02,f:1},sparks:{pitch:1.05,rate:1.12,f:0},drift:{pitch:.85,rate:1,f:0},veil:{pitch:1.05,rate:.95,f:1},wren:{pitch:1.2,rate:1,f:1}};
+let VOICES=[];function loadVoices(){try{VOICES=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));}catch(e){VOICES=[];}}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function pickVoice(fem,seed){if(!VOICES.length)return null;const fn=/(female|samantha|victoria|karen|moira|tessa|zira|aria|jenny|susan|allison|ava|serena|fiona)/i,mn=/(male|daniel|alex|fred|david|mark|guy|aaron|tom|oliver|arthur|rishi)/i;
+  const pool=VOICES.filter(v=>fem?fn.test(v.name):mn.test(v.name));const list=pool.length?pool:VOICES;return list[seed%list.length];}
+function speakLine(who,text){if(!SETTINGS.voice||!('speechSynthesis' in window)||!AUDIO.settings.sound)return;
+  try{speechSynthesis.cancel();const c=VOICE_CAST[who]||{pitch:1,rate:1,f:0};const u=new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g,''));
+    const seed=Object.keys(VOICE_CAST).indexOf(who);u.voice=pickVoice(c.f,Math.max(0,seed));u.pitch=c.pitch;u.rate=c.rate;u.volume=.9;speechSynthesis.speak(u);}catch(e){}}
+function stopSpeech(){try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}}

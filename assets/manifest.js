@@ -26,52 +26,23 @@ window.SS_ASSET_MANIFEST = {
      dirs:   row order of directions in the sheet. S = facing the camera.
              Give only 5 rows (S,SE,E,NE,N) and set mirror:true to flip
              them for the W side. */
-  actorDefaults: { frame:[128,128], anchor:[64,118], scale:0.42,
-                   dirs:['S','SW','W','NW','N','NE','E','SE'], mirror:false },
+  /* Painted turnaround sheets from Gemini: one pose per direction (rows S, SE, E, NE, N; the
+     west-facing rows are mirrored). The game animates walking, running, crouching and falling in code.
+     You can still drop in full animated sheets (more frames, more anims) using the same layout. */
+  actorDefaults: { frame:[128,192], anchor:[64,186], scale:0.3,
+                   dirs:['S','SE','E','NE','N'], mirror:true },
   actors: {
-    hawk:   { anims:{ idle:{file:'actors/hawk_idle.png',frames:1,fps:1},   walk:{file:'actors/hawk_walk.png',frames:6,fps:10},
-                      run:{file:'actors/hawk_run.png',frames:6,fps:14},    crouch:{file:'actors/hawk_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/hawk_crawl.png',frames:6,fps:8}, attack:{file:'actors/hawk_knife.png',frames:4,fps:14,once:true},
-                      carry:{file:'actors/hawk_carry.png',frames:6,fps:8}, die:{file:'actors/hawk_die.png',frames:4,fps:8,once:true} } },
-    ghost:  { anims:{ idle:{file:'actors/ghost_idle.png',frames:1,fps:1},  walk:{file:'actors/ghost_walk.png',frames:6,fps:10},
-                      run:{file:'actors/ghost_run.png',frames:6,fps:14},   crouch:{file:'actors/ghost_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/ghost_crawl.png',frames:6,fps:8},attack:{file:'actors/ghost_shoot.png',frames:3,fps:12,once:true},
-                      die:{file:'actors/ghost_die.png',frames:4,fps:8,once:true} } },
-    sparks: { anims:{ idle:{file:'actors/sparks_idle.png',frames:1,fps:1}, walk:{file:'actors/sparks_walk.png',frames:6,fps:10},
-                      run:{file:'actors/sparks_run.png',frames:6,fps:14},  crouch:{file:'actors/sparks_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/sparks_crawl.png',frames:6,fps:8},attack:{file:'actors/sparks_throw.png',frames:4,fps:12,once:true},
-                      die:{file:'actors/sparks_die.png',frames:4,fps:8,once:true} } },
-    guard:  { anims:{ idle:{file:'actors/guard_idle.png',frames:1,fps:1},  walk:{file:'actors/guard_walk.png',frames:6,fps:9},
-                      run:{file:'actors/guard_run.png',frames:6,fps:14},   attack:{file:'actors/guard_shoot.png',frames:3,fps:12,once:true},
-                      die:{file:'actors/guard_die.png',frames:4,fps:8,once:true} } },
-    drift:  { anims:{ idle:{file:'actors/drift_idle.png',frames:1,fps:1},  walk:{file:'actors/drift_walk.png',frames:6,fps:10},
-                      run:{file:'actors/drift_run.png',frames:6,fps:14},   crouch:{file:'actors/drift_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/drift_crawl.png',frames:6,fps:8},swim:{file:'actors/drift_swim.png',frames:6,fps:8},
-                      attack:{file:'actors/drift_harpoon.png',frames:3,fps:12,once:true}, die:{file:'actors/drift_die.png',frames:4,fps:8,once:true} } },
-    veil:   { anims:{ idle:{file:'actors/veil_idle.png',frames:1,fps:1},   walk:{file:'actors/veil_walk.png',frames:6,fps:10},
-                      run:{file:'actors/veil_run.png',frames:6,fps:14},    crouch:{file:'actors/veil_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/veil_crawl.png',frames:6,fps:8}, attack:{file:'actors/veil_sedate.png',frames:4,fps:12,once:true},
-                      die:{file:'actors/veil_die.png',frames:4,fps:8,once:true} } },
-    /* VELVET while disguised: a HALBERD uniform with her gold scarf so the player can still pick her out */
-    veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_uniform_walk.png',frames:6,fps:9},
-                      run:{file:'actors/veil_uniform_run.png',frames:6,fps:14}, attack:{file:'actors/veil_uniform_sedate.png',frames:4,fps:12,once:true},
-                      die:{file:'actors/veil_uniform_die.png',frames:4,fps:8,once:true} } },
-    general:{ anims:{ idle:{file:'actors/general_idle.png',frames:1,fps:1},walk:{file:'actors/general_walk.png',frames:6,fps:8},
-                      run:{file:'actors/general_run.png',frames:6,fps:12}, attack:{file:'actors/general_shoot.png',frames:3,fps:12,once:true},
-                      die:{file:'actors/general_die.png',frames:4,fps:8,once:true} } },
-    /* guard dog: smaller frame is fine; keep feet anchor accurate */
-    dog:    { frame:[96,96], anchor:[48,86], scale:0.42,
-              anims:{ idle:{file:'actors/dog_idle.png',frames:1,fps:1}, walk:{file:'actors/dog_walk.png',frames:6,fps:10},
-                      run:{file:'actors/dog_run.png',frames:6,fps:16}, attack:{file:'actors/dog_bite.png',frames:3,fps:12,once:true},
-                      die:{file:'actors/dog_die.png',frames:3,fps:8,once:true} } },
-    wren:   { anims:{ idle:{file:'actors/wren_idle.png',frames:1,fps:1},   walk:{file:'actors/wren_walk.png',frames:6,fps:10},
-                      run:{file:'actors/wren_run.png',frames:6,fps:14},    crouch:{file:'actors/wren_crouch.png',frames:1,fps:1},
-                      crawl:{file:'actors/wren_crawl.png',frames:6,fps:8}, die:{file:'actors/wren_die.png',frames:4,fps:8,once:true} } },
-    scientist:{ anims:{ idle:{file:'actors/scientist_idle.png',frames:1,fps:1}, walk:{file:'actors/scientist_walk.png',frames:6,fps:8},
-                      run:{file:'actors/scientist_run.png',frames:6,fps:12}, die:{file:'actors/scientist_ko.png',frames:4,fps:8,once:true} } },
-    officer:{ anims:{ idle:{file:'actors/officer_idle.png',frames:1,fps:1},walk:{file:'actors/officer_walk.png',frames:6,fps:9},
-                      run:{file:'actors/officer_run.png',frames:6,fps:14}, attack:{file:'actors/officer_shoot.png',frames:3,fps:12,once:true},
-                      die:{file:'actors/officer_die.png',frames:4,fps:8,once:true} } }
+    hawk:{ anims:{ idle:{file:'actors/hawk.png',frames:1,fps:1} } },
+    ghost:{ anims:{ idle:{file:'actors/ghost.png',frames:1,fps:1} } },
+    sparks:{ anims:{ idle:{file:'actors/sparks.png',frames:1,fps:1} } },
+    drift:{ anims:{ idle:{file:'actors/drift.png',frames:1,fps:1} } },
+    veil:{ anims:{ idle:{file:'actors/veil.png',frames:1,fps:1} } },
+    veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform.png',frames:1,fps:1} } },
+    wren:{ anims:{ idle:{file:'actors/wren.png',frames:1,fps:1} } },
+    guard:{ anims:{ idle:{file:'actors/guard.png',frames:1,fps:1} } },
+    officer:{ anims:{ idle:{file:'actors/officer.png',frames:1,fps:1} } },
+    general:{ anims:{ idle:{file:'actors/general.png',frames:1,fps:1} } },
+    scientist:{ anims:{ idle:{file:'actors/scientist.png',frames:1,fps:1} } }
   },
 
   /* ---------- PROPS (single images standing on a tile) ----------

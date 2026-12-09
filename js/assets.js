@@ -35,7 +35,7 @@ function dirName(f){const[ux,uy]=screenDirVec(f);let a=Math.atan2(uy,ux);if(a<0)
 
 /* Draw a character frame if art exists. Returns false so the caller can draw the placeholder. */
 function drawActorSprite(c,key,anim,facing,t,x,y,alpha,tint){
-  const set=ART.actors[key];if(!set)return false;
+  const set=ART.actors[key];if(!set)return false;if(anim==='swim'&&!set.swim)return false;
   let A=set[anim]||(anim==='crawl'&&set.crouch)||(anim==='carry'&&set.walk)||(anim==='run'&&set.walk)||(anim==='crouch'&&set.idle)||(anim==='dead'&&set.die)||set.idle;
   if(!A)return false;
   const s=A.s;let dn=dirName(facing),flip=false;let row=s.dirs.indexOf(dn);
@@ -43,7 +43,17 @@ function drawActorSprite(c,key,anim,facing,t,x,y,alpha,tint){
   if(row<0)row=0;
   let fr=Math.floor(t*s.fps);fr=s.once||anim==='dead'?Math.min(s.frames-1,fr):fr%s.frames;if(anim==='dead')fr=s.frames-1;
   const[fw,fh]=s.frame,[ax,ay]=s.anchor,sc=s.scale;
+  /* single-pose sheets (painted turnarounds): animate in code */
+  const proc=A!==set[anim]||s.frames===1;
   c.save();c.translate(x,y);if(flip)c.scale(-1,1);if(alpha!=null)c.globalAlpha*=alpha;
+  if(proc){
+    if(anim==='dead'){c.translate(0,-3);c.rotate(-Math.PI/2*.94);c.translate(fh*sc*.12,0);c.globalAlpha*=.92;}
+    else{const mv=anim==='walk'||anim==='run'||anim==='crawl'||anim==='carry'||anim==='swim',sp=anim==='run'?14:anim==='crawl'?6:9;
+      const bob=mv?Math.abs(Math.sin(t*sp))*(anim==='run'?2.6:1.6):Math.sin(t*1.6)*.35;
+      const low=anim==='crouch'||anim==='crawl'?.76:anim==='carry'?.95:1;
+      const lean=anim==='run'?.09:anim==='attack'?.14:mv?.035:0;
+      c.translate(0,-bob);c.transform(1,0,-lean,1,0,0);c.scale(1+(1-low)*.25,low);}
+  }
   c.drawImage(A.img,fr*fw,row*fh,fw,fh,-ax*sc,-ay*sc,fw*sc,fh*sc);
   if(tint){c.globalCompositeOperation='source-atop';c.fillStyle=tint;c.fillRect(-ax*sc,-ay*sc,fw*sc,fh*sc);}
   c.restore();return true;
