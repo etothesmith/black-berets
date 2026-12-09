@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Black Berets</title>
+<meta name="claude:search" content="Black Berets: Survival Pending Revolution is a mobile-first real-time isometric stealth-tactics game set in 1969–1970. A fictional crew of hired veterans protects the Black Panther Party's community programs from a fictional private army across Oakland, Los Angeles, Chicago, Harlem, Brooklyn and Algiers. Each briefing includes a real history file about the Party.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top" class="hud">
+  <button id="objChip" class="chip" aria-label="Objectives"><span id="objText"></span><span id="objCount"></span></button>
+  <div id="alarm">ALARM</div>
+  <div id="timer">0:00</div>
+  <div id="clock">0:00</div>
+  <button class="ibtn" id="bFast" aria-label="Fast forward" title="Fast forward (T)">▶▶</button>
+  <button class="ibtn" id="bRewind" aria-label="Rewind 5 seconds" title="Rewind 5 s (R)"></button>
+  <button class="ibtn" id="bSave" aria-label="Quick save" title="Quick save (F5)"></button>
+  <button class="ibtn" id="bCones" aria-label="Toggle vision cones" title="Cones (V)"></button>
+  <button class="ibtn" id="bMenu" aria-label="Pause menu" title="Pause (P)"></button>
+</div>
+<div id="objList" class="hud"></div>
+<div id="tut" class="hud"><div id="tutStep"></div><div id="tutText"></div></div>
+<div id="toasts"></div>
+<div id="planBar" class="hud"><b>PLAN MODE</b><span>Time is frozen. Give each crew member one order, then tap GO.</span></div>
+<div id="hint" class="hud"></div>
+<div id="ring"></div>
+<div id="dlg" class="hud"><canvas width="112" height="112"></canvas><div><b id="dlgName"></b><span id="dlgText"></span><small>tap to continue</small></div></div>
+<div id="wx" class="hud"></div>
+<div id="vign"></div>
+<div id="tour"><div id="tourText"></div><small id="tourStep"></small></div>
+
+<div id="bottom" class="hud">
+  <div id="cards"></div>
+  <div id="skills"></div>
+  <div id="planBtns"><button id="bPlan" class="plan">PLAN</button><button id="bGo" class="go">GO</button><button id="bPlanX" class="planx">Clear</button></div>
+</div>
+
+<div id="overlay"></div>
+
+<!-- Art: edit assets/manifest.js to plug in sprites, tiles, props, portraits and audio -->
+<script src="assets/manifest.js"></script>
+<script src="js/core.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/story.js"></script>
+<script src="js/perks.js"></script>
+<script src="js/world.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<div id="chapCard"><small></small><b></b><span></span></div>
+<canvas id="mini" title="Tap to move the camera (M)"></canvas>
+<button id="photoX">✕ Exit photo mode</button>
+<script src="js/tech.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
