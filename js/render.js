@@ -580,6 +580,7 @@ function render(dt){
   for(const it of G.items)if(!it.taken)objs.push({k:it.x+it.y-.2,d:c=>{const[px,py]=P(it.x,it.y);c.fillStyle='#5a3a1e';rr(c,px-7,py-9,14,9,2);c.fill();c.fillStyle='#8a5a2e';c.fillRect(px-7,py-9,14,3);c.fillStyle='#d9b23a';c.fillRect(px-1,py-7,2,2);}});
   for(const t of G.throws){const x=t.sx+(t.tx-t.sx)*t.t,y=t.sy+(t.ty-t.sy)*t.t,z=Math.sin(t.t*PI)*50+14;objs.push({k:x+y,d:c=>{const[px,py]=P(x,y,z);c.fillStyle=t.kind==='smoke'?'#7a8a6a':'#ddd';c.fillRect(px-2,py-2,4,4);}});}
   if(RS.crashPos){const cp=RS.crashPos;objs.push({k:cp.x+cp.y,d:c=>{const[px,py]=P(cp.x,cp.y);const[ux,uy]=screenDirVec(PI);drawTrain(c,null,px,py,ux,uy);}});}
+  if(typeof immObjs==='function')immObjs(objs,v);
   objs.sort((a,b)=>a.k-b.k);for(const o of objs)o.d(ctx);
   // particles
   for(const p of RS.parts){const[px,py]=P(p.x,p.y,p.z),a=Math.max(0,p.life/p.max);ctx.globalAlpha=p.smoke?a*(p.soft?.35:.5):a;ctx.fillStyle=p.col;
@@ -633,6 +634,7 @@ function render(dt){
     for(let i=0;i<n;i++){const f=FLAKES[i];f.y+=f.v*dt/VH;f.x+=(Math.sin(NOW*.6+f.w)*12-8)*dt/VW;if(f.y>1){f.y=0;f.x=Math.random();}if(f.x<0)f.x+=1;ctx.fillRect(f.x*VW,f.y*VH,f.s,f.s);}}
   const rn=(MISSION.rain||0)*(G.wx&&G.wx.phase==='gust'?2:1);if(rn>0){ctx.strokeStyle='rgba(170,190,215,.32)';ctx.lineWidth=1;const n=Math.floor(110*Math.min(2,rn));
     for(let i=0;i<n;i++){const sp=900+hash(i,2,7)*500,x=((hash(i,1,7)*VW*1.2+NOW*sp*.25)%(VW*1.2))-VW*.1,y=(hash(i,3,7)*VH+NOW*sp)%VH;ln(ctx,x,y,x-4,y-16);}}
+  if(typeof immOverlay==='function')immOverlay(ctx);
   if(G.wx&&G.wx.phase==='gust'&&THEME()!=='arctic'){ctx.fillStyle=THEME()==='algiers'?'rgba(200,160,100,.14)':'rgba(120,140,165,.16)';ctx.fillRect(0,0,VW,VH);}
   else if(G.wx&&G.wx.phase==='gust'){ctx.fillStyle='rgba(225,235,248,.16)';ctx.fillRect(0,0,VW,VH);ctx.strokeStyle='rgba(240,246,255,.35)';ctx.lineWidth=1;
     for(let i=0;i<40;i++){const y=(hash(i,3,1)*VH+NOW*60*(1+hash(i,4,1)))%VH,x=((hash(i,5,1)*VW-NOW*900*(.6+hash(i,6,1)))%VW+VW)%VW;ln(ctx,x,y,x+40+hash(i,7,1)*60,y+6);}}
