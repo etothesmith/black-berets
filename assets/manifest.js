@@ -79,8 +79,8 @@ window.SS_ASSET_MANIFEST = {
   props: {
     bush:     { file:'props/hedge.png',     anchor:[55,88],  scale:0.5 },   // 96x80, dark city hedge (hides crouched crew)
     palm:     { file:'props/palm.png',      anchor:[75,222], scale:0.5 },   // 128x256, Algiers palm tree
-    car:      { file:'props/car.png',       anchor:[64,80],  scale:0.5 },   // 128x96, 1960s sedan, iso view, nose toward screen-right; flipped for the other axis
-    crate:    { file:'props/dumpster.png',  anchor:[64,100], scale:0.5 },   // 128x112 (city dumpster; containers are drawn in code)
+    car:      { file:'props/car.png',       anchor:[75,64],  scale:0.5 },   // 128x96, 1960s sedan, iso view, nose toward screen-right; flipped for the other axis
+    crate:    { file:'props/dumpster.png',  anchor:[60,108], scale:0.5 },   // 128x112 (city dumpster; containers are drawn in code)
     drums:    { file:'props/drums.png',     anchor:[64,100], scale:0.5 },   // 128x112, oil drums
     rocks:    { file:'props/rubble.png',    anchor:[64,96],  scale:0.5 },
     lamp:     { file:'props/streetlamp.png',anchor:[35,188], scale:0.5 },   // 64x256 street lamp
@@ -91,8 +91,8 @@ window.SS_ASSET_MANIFEST = {
     ship:     { file:'props/freighter.png', anchor:[128,110],scale:0.5 },   // 320x192 freighter Gravesend, drawn once at its west-most tile
     press:    { file:'props/printing_press.png',anchor:[100,152],scale:0.5 },// 192x160 printing press
     generator:{ file:'props/generator.png', anchor:[64,100], scale:0.5 },   // 128x112 diesel generator
-    bomb:     { file:'props/firebomb.png',  anchor:[48,70],  scale:0.5 },   // 96x80 firebomb crate, red light
-    bomb_off: { file:'props/firebomb_off.png',anchor:[48,70],scale:0.5 },   // same crate, defused (green light)
+    bomb:     { file:'props/firebomb.png',  anchor:[45,80],  scale:0.5 },   // 96x80 firebomb crate, red light
+    bomb_off: { file:'props/firebomb_off.png',anchor:[45,80],scale:0.5 },   // same crate, defused (green light)
     dome:     { file:'props/fort_dome.png', anchor:[160,250], scale:0.5 },  // 320x288 whitewashed fort dome, covers 3x3 tiles
     van:      { file:'props/raid_van.png', anchor:[96,100], scale:0.5 },
     train:    { file:'props/locomotive.png', anchor:[96,90], scale:0.5 }    // 192x128 side view facing right; flipped when heading left
@@ -115,9 +115,9 @@ window.SS_ASSET_MANIFEST = {
   /* ---------- WALL TEXTURES (square, mapped onto each wall face) ---------- */
   walls: {
     wall:          { side:'walls/brick_side.jpg',      top:'walls/brick_top.jpg' },
-    building:      { side:'walls/brick_side.jpg',   top:'walls/tar_roof.jpg' },
+    building:      { side:'walls/tenement_side.jpg',   top:'walls/tar_roof.jpg' },
     warehouse:     { side:'walls/warehouse_side.jpg',  top:'walls/warehouse_roof.jpg' },
-    storefront:    { side:'walls/brick_side.jpg', top:'walls/tar_roof.jpg' },
+    storefront:    { side:'walls/storefront_side.jpg', top:'walls/tar_roof.jpg' },
     alg_wall:      { side:'walls/alg_wall_side.jpg',   top:'walls/alg_wall_top.jpg' },
     alg_warehouse: { side:'walls/alg_fort_side.jpg',   top:'walls/alg_fort_roof.jpg' },
     alg_storefront:{ side:'walls/alg_wall_side.jpg',  top:'walls/alg_house_roof.jpg' }
