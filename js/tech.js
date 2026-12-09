@@ -93,7 +93,11 @@ let VOICES=[];function loadVoices(){try{VOICES=speechSynthesis.getVoices().filte
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
 function pickVoice(fem,seed){if(!VOICES.length)return null;const fn=/(female|samantha|victoria|karen|moira|tessa|zira|aria|jenny|susan|allison|ava|serena|fiona)/i,mn=/(male|daniel|alex|fred|david|mark|guy|aaron|tom|oliver|arthur|rishi)/i;
   const pool=VOICES.filter(v=>fem?fn.test(v.name):mn.test(v.name));const list=pool.length?pool:VOICES;return list[seed%list.length];}
-function speakLine(who,text){if(!SETTINGS.voice||!('speechSynthesis' in window)||!AUDIO.settings.sound)return;
-  try{speechSynthesis.cancel();const c=VOICE_CAST[who]||{pitch:1,rate:1,f:0};const u=new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g,''));
+let VO_AUDIO=null;
+function speakLine(who,text){if(!SETTINGS.voice||!AUDIO.settings.sound)return;stopSpeech();
+  const clean=String(text).replace(/<[^>]+>/g,''),f=typeof VO_LINES!=='undefined'&&VO_LINES[clean];
+  if(f){try{VO_AUDIO=new Audio('assets/audio/vo/'+f);VO_AUDIO.volume=.95;VO_AUDIO.play().catch(()=>{});return;}catch(e){}}
+  if(!('speechSynthesis' in window))return;
+  try{const c=VOICE_CAST[who]||{pitch:1,rate:1,f:0};const u=new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g,''));
     const seed=Object.keys(VOICE_CAST).indexOf(who);u.voice=pickVoice(c.f,Math.max(0,seed));u.pitch=c.pitch;u.rate=c.rate;u.volume=.9;speechSynthesis.speak(u);}catch(e){}}
-function stopSpeech(){try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}}
+function stopSpeech(){try{if(VO_AUDIO){VO_AUDIO.pause();VO_AUDIO=null;}if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}}
