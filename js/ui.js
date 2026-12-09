@@ -316,7 +316,7 @@ function showMissions(){
 const fmtT=t=>{t=Math.floor(t);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
 function showBriefing(i,noScene){
   const m=MISSIONS[i],banner=ART.ui['mission_'+m.id];
-  const sc=SCENES[m.id];if(!noScene&&sc&&sc.intro&&!store.get('seen_'+m.id,false)){store.set('seen_'+m.id,true);showScene(sc.intro,{title:`CHAPTER ${m.no} · ${m.name.toUpperCase()}`,banner,after:()=>showBriefing(i,true)});return;}
+  const sc=SCENES[m.id];if(!noScene&&sc&&sc.intro&&!store.get('seen_'+m.id,false)){store.set('seen_'+m.id,true);showScene((testimonyLine(m.id)?[testimonyLine(m.id)]:[]).concat(sc.intro),{title:`CHAPTER ${m.no} · ${m.name.toUpperCase()}`,banner,after:()=>showBriefing(i,true)});return;}
   screen(`<div class="panel">${banner?`<img src="${banner.src}" alt="" style="width:100%;border-radius:6px;margin-bottom:10px">`:''}
     <h2>${m.name.toUpperCase()}</h2><p style="color:#8fa3b8;margin-top:-6px">${m.sub}</p>${m.brief}
     ${m.history?`<div class="hist"><b>HISTORY FILE</b><p>${m.history}</p><small>The crew, HALBERD and this mission are fiction. This box is real history.</small></div>`:''}
@@ -369,7 +369,7 @@ function endMission(win){
         el.innerHTML=r.error?'Score '+r.score.toLocaleString()+' · could not post online':('Score <b>'+r.score.toLocaleString()+'</b>'+(r.improved?' · new personal best posted to the leaderboard':' · your best: '+r.best.toLocaleString()));}),50);}}
     const nxt=win&&MISSIONS[G.mi+1];
     screen(`<div class="panel" style="text-align:center;max-width:460px">
-      <h2 style="color:${win?'#7fe06b':'#ff5a4a'};font-size:30px">${win?'MISSION COMPLETE':'MISSION FAILED'}</h2>
+      ${win&&!MISSION.training?newsHtml(MISSION):''}      <h2 style="color:${win?'#7fe06b':'#ff5a4a'};font-size:30px">${win?'MISSION COMPLETE':'MISSION FAILED'}</h2>
       <p>${win?(MISSION.debrief||'Mission accomplished.'):'The squad was caught out. Rewind a few seconds, or go back to your last save or checkpoint.'}</p>
       ${starsHtml}${starsHtml_m}${dailyResult(win)}${win?teaserHtml(G.mi):''}${win&&!MISSION.training?`<div id="eScore" style="margin-top:6px;font-size:14px;color:#ffcf6a">Score ${missionScore(stars,G.time,!MISSION.training&&G.stats.lethal===0).toLocaleString()}</div>`:''}
       ${win&&!MISSION.training?`<div style="margin-top:8px">Rank</div><div class="rank">${rankTitle()[0]}</div><div style="font-size:12px;color:#9fb0c2">${rankTitle()[1]}</div>`:''}
@@ -411,7 +411,7 @@ function showSettings(back){
   const tg=(k,l,d)=>`<label class="toggle"><span>${l}<br><small style="color:#7d8ea0">${d}</small></span><input type="checkbox" data-k="${k}" ${SETTINGS[k]?'checked':''} style="width:24px;height:24px"></label>`;
   screen(`<div class="panel" style="max-width:480px"><h2>SETTINGS</h2>
     ${tg('cones','Show all vision cones','Off: only alert guards, or guards you Watch')}${tg('danger','Red danger path','Mark where a planned path would be seen')}
-    ${tg('dialogue','Radio dialogue','Story chatter from HQ and the squad')}${tg('tour','Mission flyover','Camera tour of the objectives at mission start')}${tg('sound','Sound effects','')}${tg('music','Adaptive music','1969 funk groove that tightens up when guards get suspicious')}${tg('voice','Voice acting','Recorded voices for the crew, Captain Rhodes and the villains')}${tg('narrate','Narrator','Reads the story narration aloud too')}${tg('minimap','Minimap radar','Tap it to move the camera (M)')}${tg('cbCones','Colorblind-safe cones','Blue, orange and magenta instead of green, yellow and red')}${tg('haptics','Vibration','Android phones')}
+    ${tg('dialogue','Radio dialogue','Story chatter from HQ and the squad')}${tg('tour','Mission flyover','Camera tour of the objectives at mission start')}${tg('sound','Sound effects','')}${tg('music','Adaptive music','1969 funk groove that tightens up when guards get suspicious')}${tg('voice','Voice acting','Recorded voices for the crew, Captain Rhodes and the villains')}${tg('grain','Film grain','16mm grain over the picture for a 1969 film look')}${tg('narrate','Narrator','Reads the story narration aloud too')}${tg('minimap','Minimap radar','Tap it to move the camera (M)')}${tg('cbCones','Colorblind-safe cones','Blue, orange and magenta instead of green, yellow and red')}${tg('haptics','Vibration','Android phones')}
     <h3>DEFAULT DIFFICULTY</h3><div class="seg" id="dS">${Object.entries(DIFFS).map(([k,d])=>`<button data-k="${k}" class="${SETTINGS.diff===k?'on':''}">${d.name}</button>`).join('')}</div>
     <div class="row"><button class="btn big" id="sB">Done</button><button class="btn" id="sR">Reset progress</button></div></div>`);
   OV.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{SETTINGS[i.dataset.k]=i.checked;saveSettings();AUDIO.settings.sound=SETTINGS.sound;AUDIO.settings.music=SETTINGS.music;AUDIO.settings.haptics=SETTINGS.haptics;setSoundOn(SETTINGS.sound);if(G&&i.dataset.k==='cones')G.showCones=i.checked;});
@@ -499,7 +499,7 @@ function endTour(){if(!UI.tour)return;UI.tour=null;$('tour').classList.remove('o
 $('tour').addEventListener('click',e=>{e.stopPropagation();endTour();});
 
 /* ---------- story scenes ---------- */
-function showScene(lines,opts){
+function showScene(lines,opts){if(typeof showComic==='function')return showComic(lines,opts);
   opts=opts||{};let i=0;UI.mode=UI.mode==='play'?'play':'menu';
   const draw=()=>{const l=lines[i],sp=l.who?speaker(l.who):null;
     screen(`<div class="panel scene">${opts.banner&&i===0?`<img src="${opts.banner.src}" alt="" class="scBan">`:''}<div class="scTitle">${opts.title||''}</div>
@@ -513,7 +513,7 @@ function showScene(lines,opts){
   draw();
 }
 function showEpilogue(){
-  showScene(EPILOGUE.lines,{title:'EPILOGUE',after:()=>{
+  showScene(EPILOGUE.lines,{title:'EPILOGUE',banner:ART.ui.mission_m7,after:()=>{
     screen(`<div class="panel"><h2>WHAT REALLY HAPPENED</h2>${EPILOGUE.history}
       <p style="font-size:12px;color:#7d8ea0">The Black Berets, HALBERD and Project CROSSWIRE are fiction. Everything on this page is history.</p>
       <div class="row"><button class="btn big" id="epC">Campaign</button><button class="btn" id="epCrew">Crew &amp; Skills</button></div></div>`);
