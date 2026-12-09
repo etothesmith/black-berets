@@ -17,20 +17,20 @@ showTitle=function(){
       <div class="hlock"><small>A REAL-TIME STEALTH TACTICS GAME · 1969</small><h1>BLACK<span>BERETS</span></h1><div class="hsub">SURVIVAL PENDING REVOLUTION</div>
         <p>Hired guns. A private army. A free breakfast program worth fighting for. From Oakland to Algiers.</p></div>
       <div class="hmenu">
+        <button class="hpro" id="tPro"><span class="hproPic"></span><span class="hproTxt"><small>${store.get('seen_prologue_v2',false)?'THE STORY':'START HERE · 2 MIN'}</small><b>▶ WATCH THE PROLOGUE</b><em>Oakland, 1969. How three hired guns became the Black Berets.</em></span></button>
         ${started&&m?`<button class="hbtn hgo" id="tCont"><b>▶ CONTINUE</b><small>Chapter ${m.no} · ${m.name}</small></button>`:''}
         <button class="hbtn ${started&&m?'':'hgo'}" id="tPlay"><b>${started?'CAMPAIGN':'▶ START THE CAMPAIGN'}</b><small>${MISSIONS.length} missions · LA · Chicago · Detroit · New York · Algiers</small></button>
         <div class="hrow"><button class="hbtn sm" id="tOff">The Office</button><button class="hbtn sm" id="tCrew">Crew &amp; Skills</button></div>
-        <div class="hrow"><button class="hbtn sm" id="tStory">Prologue</button><button class="hbtn sm" id="tDos">Dossier</button></div>
-        <div class="hrow"><button class="hbtn sm" id="tLb">Leaderboard</button><button class="hbtn sm" id="tSet">Settings</button></div>
-        <div class="hrow"><button class="hbtn sm" id="tHelp">How to play</button><button class="hbtn sm" id="tArt">Art slots</button></div>
+        <div class="hrow"><button class="hbtn sm" id="tDos">Dossier</button><button class="hbtn sm" id="tLb">Leaderboard</button></div>
+        <div class="hrow"><button class="hbtn sm" id="tSet">Settings</button><button class="hbtn sm" id="tHelp">How to play</button></div>
       </div>
     </div>
     <div class="hcrew"><div class="hcrewT">THE CREW · tap to meet them</div><div class="hcards">${crew}</div></div>
   </div>`);
   OV.classList.add('homeOV');
   btn('tPlay',showMissions);if(m)btn('tCont',()=>showBriefing(nx));
-  btn('tOff',()=>showOffice(showTitle));btn('tCrew',()=>showCrew(showTitle));btn('tStory',()=>showScene(PROLOGUE,{title:'PROLOGUE',after:showTitle}));
-  btn('tHelp',()=>showHelp(showTitle));btn('tSet',()=>showSettings(showTitle));btn('tArt',()=>showArtSlots(showTitle));btn('tDos',()=>showArchive(showTitle));btn('tLb',()=>showBoard(showTitle));
+  btn('tOff',()=>showOffice(showTitle));btn('tCrew',()=>showCrew(showTitle));btn('tPro',()=>{store.set('seen_prologue_v2',true);showScene(PROLOGUE,{title:'PROLOGUE',after:showTitle});});
+  btn('tHelp',()=>showHelp(showTitle));btn('tSet',()=>showSettings(showTitle));btn('tDos',()=>showArchive(showTitle));btn('tLb',()=>showBoard(showTitle));
   OV.querySelectorAll('.hcard').forEach(c=>c.onclick=()=>{ac();sfx('ui');const k=c.dataset.k,L=CREW_TALK[k];showScene([{who:k,text:L[store.get('talk_'+k,0)%Math.min(L.length,2)]}],{title:'THE CREW',after:showTitle});});
 };
 /* the screen() helper resets OV.className, so the home class only lives while the home page is up */
