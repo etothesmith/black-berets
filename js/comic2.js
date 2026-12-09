@@ -92,3 +92,12 @@ showComic=function(lines,opts){
 };
 /* menu music must not play under story scenes */
 (function(){setInterval(()=>{const m=ART.audio&&ART.audio.music_menu;if(m&&UI.story&&!m.paused){m.volume=Math.max(0,m.volume-.08);if(m.volume<=.02)m.pause();}},100);})();
+/* chapter intros: narration plays over the mission banner, dialogue cuts to a staged panel of the speakers */
+const CHAPTER_STAGING={
+  m1:[0,{ghost:[17,38],hawk:[50,35],sparks:[80,41]}],m2:[0,{sparks:[22,30],hawk:[50,28],ghost:[80,33]}],
+  m3:[0,{overlord:[19,31],sparks:[50,30],ghost:[82,34]}],m4:[0,{overlord:[29,34],ghost:[50,37],sparks:[76,34]}],
+  det:[0,{sparks:[21,38],hawk:[49,41],ghost:[78,44]}],m5:[0,{sparks:[21,38],hawk:[50,38],ghost:[80,44]}],
+  m6:[0,{overlord:[20,37],drift:[50,36],ghost:[80,41]}],cas:[0,{overlord:[20,37],veil:[50,36],drift:[78,37]}],
+  m7:[0,{overlord:[27,41],hawk:[52,38]}]};
+(function stageChapters(){for(const[mid,[,pos]]of Object.entries(CHAPTER_STAGING)){const sc=SCENES[mid];if(!sc||!sc.intro)continue;
+  for(const l of sc.intro){if(!l.who)continue;l.art=ART2+'ch_'+mid+'.jpg';if(pos[l.who]&&!/^\(over the radio\)/.test(l.text))l.at=pos[l.who];}}})();
