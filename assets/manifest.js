@@ -52,21 +52,21 @@ window.SS_ASSET_MANIFEST = {
     palm:     { file:'props/palm.png',      anchor:[75,222], scale:0.5 },   // 128x256, Algiers palm tree
     car:      { file:'props/car.png',       anchor:[75,64],  scale:0.5 },   // 128x96, 1960s sedan, iso view, nose toward screen-right; flipped for the other axis
     crate:    { file:'props/dumpster.png',  anchor:[60,108], scale:0.5 },   // 128x112 (city dumpster; containers are drawn in code)
-    drums:    { file:'props/drums.png',     anchor:[64,100], scale:0.5 },   // 128x112, oil drums
-    rocks:    { file:'props/rubble.png',    anchor:[64,96],  scale:0.5 },
+    drums:    { file:'props/drums.png',     anchor:[64,118], scale:0.5 },   // 128x112, oil drums
+    rocks:    { file:'props/rubble.png',    anchor:[64,84],  scale:0.5 },
     lamp:     { file:'props/streetlamp.png',anchor:[35,188], scale:0.5 },   // 64x256 street lamp
     tower:    { file:'props/watchtower.png',anchor:[75,272], scale:0.5 },   // 160x320 HALBERD lookout tower
-    mast:     { file:'props/mast.png',      anchor:[64,500], scale:0.5 },   // 128x512 listening mast
-    wreck:    { file:'props/wreck.png',     anchor:[64,90],  scale:0.5 },
-    boat:     { file:'props/patrol_boat.png',anchor:[96,80], scale:0.5 },   // 192x128 side view facing right; flipped when heading left
-    ship:     { file:'props/freighter.png', anchor:[128,110],scale:0.5 },   // 320x192 freighter Gravesend, drawn once at its west-most tile
+    mast:     { file:'props/mast.png',      anchor:[80,484], scale:0.5 },   // 128x512 listening mast
+    wreck:    { file:'props/wreck.png',     anchor:[70,78],  scale:0.5 },
+    boat:     { file:'props/patrol_boat.png',anchor:[96,58], scale:0.5 },   // 192x128 side view facing right; flipped when heading left
+    ship:     { file:'props/freighter.png', anchor:[160,195],scale:0.5 },   // 320x192 freighter Gravesend, drawn once at its west-most tile
     press:    { file:'props/printing_press.png',anchor:[100,152],scale:0.5 },// 192x160 printing press
-    generator:{ file:'props/generator.png', anchor:[64,100], scale:0.5 },   // 128x112 diesel generator
+    generator:{ file:'props/generator.png', anchor:[64,94], scale:0.5 },   // 128x112 diesel generator
     bomb:     { file:'props/firebomb.png',  anchor:[45,80],  scale:0.5 },   // 96x80 firebomb crate, red light
     bomb_off: { file:'props/firebomb_off.png',anchor:[45,80],scale:0.5 },   // same crate, defused (green light)
-    dome:     { file:'props/fort_dome.png', anchor:[160,250], scale:0.5 },  // 320x288 whitewashed fort dome, covers 3x3 tiles
-    van:      { file:'props/raid_van.png', anchor:[96,100], scale:0.5 },
-    train:    { file:'props/locomotive.png', anchor:[96,90], scale:0.5 }    // 192x128 side view facing right; flipped when heading left
+    dome:     { file:'props/fort_dome.png', anchor:[160,210], scale:0.5 },  // 320x288 whitewashed fort dome, covers 3x3 tiles
+    van:      { file:'props/raid_van.png', anchor:[85,122], scale:0.5 },
+    train:    { file:'props/locomotive.png', anchor:[96,60], scale:0.5 }    // 192x128 side view facing right; flipped when heading left
   },
 
   /* ---------- GROUND TEXTURES (seamless, square) ----------
