@@ -221,3 +221,14 @@ body.planning #mini{opacity:.5}
 .scBan{width:100%;border-radius:6px;margin-bottom:10px;max-height:220px;object-fit:cover}
 
 #bFast{font-size:13px;letter-spacing:-2px;color:#cfd8e2}#bFast.on{color:#ffcf6a;border-color:#ffcf6a;box-shadow:0 0 10px #ffcf6a55}
+
+/* hooks */
+.tease{margin:12px 0 4px;padding:10px 12px;border-left:3px solid #e0782a;background:#1a1410cc;text-align:left;border-radius:4px}
+.tease small{color:#e0782a;letter-spacing:2px;font-size:11px}.tease p{margin:6px 0;font-style:italic;color:#f0e6d6}.tease b{color:#ffcf6a;font-size:13px}
+.daily{display:flex;flex-direction:column;gap:4px;padding:10px 12px;margin:0 0 10px;border:1px solid #e0782a88;border-radius:8px;background:linear-gradient(90deg,#2a1a0ecc,#0f1923cc)}
+.daily b{color:#ffcf6a;letter-spacing:1px}.daily span{font-size:13px;color:#d8e2ec}.daily .rw{color:#7fe06b}.daily.done{opacity:.75}.daily.locked{opacity:.6}.daily .btn{align-self:flex-start;margin-top:4px}
+.coldopen{max-width:520px;margin:12vh auto 0;text-align:center;padding:24px;background:#05080ccc;border-radius:12px}
+.coldopen p{color:#d8cfc2;font-style:italic;line-height:1.5;margin:18px 0}.coldopen .btn{margin:6px}
+#danger{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;transition:opacity .14s;box-shadow:inset 0 0 160px 50px rgba(210,20,20,.95)}
+body.cine::before,body.cine::after{content:'';position:fixed;left:0;right:0;height:9vh;background:#000;z-index:45;pointer-events:none}
+body.cine::before{top:0}body.cine::after{bottom:0}

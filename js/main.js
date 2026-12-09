@@ -25,6 +25,6 @@ function frame(t){
 }
 setHUD(false);
 menuBackdrop();
-showTitle();
-loadArt(()=>{RS.dirtyGfx=true;if(UI.mode==='title')showTitle();});
+coldOpen();
+loadArt(()=>{RS.dirtyGfx=true;if(UI.mode==='title'&&store.get('opened',false))showTitle();});
 requestAnimationFrame(frame);

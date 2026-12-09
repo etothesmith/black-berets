@@ -330,7 +330,7 @@ function showBriefing(i,noScene){
   btn('bDeploy',()=>deploy(i));btn('bBack',showMissions);btn('bStory',()=>showScene(sc.intro,{title:`CHAPTER ${m.no} · ${m.name.toUpperCase()}`,after:()=>showBriefing(i,true)}));
 }
 function deploy(i){
-  closeDialogue();startMission(i,SETTINGS.diff);G.showCones=SETTINGS.cones;UI.mode='play';OV.className='hidden';OV.style.backgroundImage='';
+  closeDialogue();markPlayed();if(UI.daily&&UI.daily.mi!==i)UI.daily=null;startMission(i,SETTINGS.diff);G.showCones=SETTINGS.cones;UI.mode='play';OV.className='hidden';OV.style.backgroundImage='';
   setHUD(true);buildCards();refreshSkills();planChanged();hudDirty();
   cam.zoom=VW<700?.85:1.1;cam.follow=-1;const cc=MISSION.cam||[MISSION.squad[0].x,MISSION.squad[0].y];centerOn(cc[0],cc[1]);
   startAmbience(MISSION.light.dark>.5?.05:.035);
@@ -355,7 +355,7 @@ function pause(){
 }
 function resume(){UI.mode='play';OV.className='hidden';setHUD(true);refreshSkills();planChanged();hudDirty();}
 function endMission(win){
-  if(G.over)return;G.over=true;const gRef=G;
+  if(G.over)return;G.over=true;markPlayed();const gRef=G;
   setTimeout(()=>{if(G!==gRef||UI.mode!=='play')return;
     UI.mode='end';setHUD(false);stopAmbience();if(win)sfx('win');
     let starsHtml='',stars=0,starsHtml_m='';
@@ -371,7 +371,7 @@ function endMission(win){
     screen(`<div class="panel" style="text-align:center;max-width:460px">
       <h2 style="color:${win?'#7fe06b':'#ff5a4a'};font-size:30px">${win?'MISSION COMPLETE':'MISSION FAILED'}</h2>
       <p>${win?(MISSION.debrief||'Mission accomplished.'):'The squad was caught out. Rewind a few seconds, or go back to your last save or checkpoint.'}</p>
-      ${starsHtml}${starsHtml_m}${win&&!MISSION.training?`<div id="eScore" style="margin-top:6px;font-size:14px;color:#ffcf6a">Score ${missionScore(stars,G.time,!MISSION.training&&G.stats.lethal===0).toLocaleString()}</div>`:''}
+      ${starsHtml}${starsHtml_m}${dailyResult(win)}${win?teaserHtml(G.mi):''}${win&&!MISSION.training?`<div id="eScore" style="margin-top:6px;font-size:14px;color:#ffcf6a">Score ${missionScore(stars,G.time,!MISSION.training&&G.stats.lethal===0).toLocaleString()}</div>`:''}
       ${win&&!MISSION.training?`<div style="margin-top:8px">Rank</div><div class="rank">${rankTitle()[0]}</div><div style="font-size:12px;color:#9fb0c2">${rankTitle()[1]}</div>`:''}
       <div class="stat"><span>Time</span><b>${fmtT(G.time)}</b><span>Guards neutralized</span><b>${G.stats.kills}</b><span>Knocked out / tied up</span><b>${G.stats.ko} / ${G.stats.ties}</b><span>Bodies stashed</span><b>${G.stats.stash}</b><span>Silent takedowns</span><b>${G.stats.silent}</b><span>Best silent chain</span><b>×${G.stats.chain||0}</b><span>Alarms raised</span><b>${G.stats.alarms}</b><span>Shots fired</span><b>${G.stats.shots}</b><span>Intel found</span><b>${G.stats.intel}/${(MISSION.items||[]).filter(i=>i.kind==='intel').length}</b><span>Rewinds used</span><b>${RS.rewinds}</b></div>
       <div class="row" style="flex-direction:column">
@@ -456,18 +456,19 @@ function drawWorldMap(cn){
   c.setLineDash([6,6]);c.strokeStyle='rgba(127,224,107,.75)';c.lineWidth=2.5;c.beginPath();MISSIONS.forEach((m,i)=>{const[x,y]=m.mapPos;i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});c.stroke();c.setLineDash([]);
 }
 function showMissions(){
+  if(wantsRecap()){UI.recapped=true;showRecap(showMissions);return;}UI.recapped=true;
   if(!store.get('seen_prologue',false)){store.set('seen_prologue',true);showScene(PROLOGUE,{title:'PROLOGUE',after:showMissions});return;}
   UI.mode='menu';const pr=progress();
   const unlocked=i=>i===0||i<=1||!!(pr[MISSIONS[i-1].id]);
   screen(`<div class="panel"><h2>CAMPAIGN</h2>
     <p style="margin-top:-4px">Tap a mission. Training first if you're new. Each mission unlocks the next.</p>
-    <div class="map"><canvas width="800" height="600"></canvas>${MISSIONS.map((m,i)=>{const p=pr[m.id]||{};const st=unlocked(i)?(p.stars?'done':''):'locked';
+    ${dailyCardHtml()}<div class="map"><canvas width="800" height="600"></canvas>${MISSIONS.map((m,i)=>{const p=pr[m.id]||{};const st=unlocked(i)?(p.stars?'done':''):'locked';
       return`<button class="pin ${st}" data-i="${i}" style="left:${m.mapPos[0]*100}%;top:${m.mapPos[1]*100}%">${m.no}<span>${m.name} ${p.stars?'★'.repeat(p.stars):''}</span></button>`;}).join('')}</div>
     ${MISSIONS.map((m,i)=>{const p=pr[m.id]||{},max=m.training?1:3,ok=unlocked(i);const hdr=(i===0||MISSIONS[i-1].arc!==m.arc)?`<h3>${m.arc==='II'?'PART II · ALL POWER TO THE PEOPLE':'PART I · THE BREAKFAST WAR'}</h3>`:'';return hdr+`<button class="mcard" data-i="${i}" ${ok?'':'style="opacity:.5"'}><div class="no">${m.no}</div><div><b>${m.name}${ok?'':' 🔒'}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''} ${(m.items||[]).some(it=>it.kind==='intel')?`<span>· intel ${(m.items||[]).filter(it=>it.kind==='intel'&&store.get('dossier',{})[it.id]).length}/${(m.items||[]).filter(it=>it.kind==='intel').length}</span>`:''}</div></button>`;}).join('')}
     <div class="row"><button class="btn" id="mBack">Back</button><button class="btn" id="mCrew">Crew &amp; Skills (${meritFree()} merit)</button><button class="btn" id="mDos">Dossier</button><button class="btn" id="mLb">Leaderboard</button></div></div>`);
   drawWorldMap(OV.querySelector('.map canvas'));
   OV.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ac();const i=+b.dataset.i;if(!unlocked(i)){toast('Finish the previous mission first.');return;}sfx('ui');showBriefing(i);});
-  btn('mBack',showTitle);btn('mCrew',()=>showCrew(showMissions));btn('mDos',()=>showDossier(showMissions));btn('mLb',()=>showBoard(showMissions));
+  bindDaily();btn('mBack',showTitle);btn('mCrew',()=>showCrew(showMissions));btn('mDos',()=>showDossier(showMissions));btn('mLb',()=>showBoard(showMissions));
 }
 function showDossier(back){
   const dos=store.get('dossier',{});const all=MISSIONS.flatMap(m=>(m.items||[]).filter(i=>i.kind==='intel').map(i=>({...i,m})));

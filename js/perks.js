@@ -36,7 +36,7 @@ function applyPerks(c){
 function meritEarned(){
   const pr=store.get('progress',{}),dos=store.get('dossier',{});let m=0;
   for(const id in pr){m+=pr[id].stars||0;if(pr[id].mercy)m+=1;}
-  m+=Math.floor(Object.keys(dos).length/2);return m;
+  m+=Math.floor(Object.keys(dos).length/2);m+=store.get('bonusMerit',0);return m;
 }
 function meritSpent(){const L=perkLevels();let s=0;for(const k in L)for(let i=0;i<L[k];i++)s+=PERKS[k][i].cost;return s;}
 const meritFree=()=>meritEarned()-meritSpent();
