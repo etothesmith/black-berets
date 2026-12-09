@@ -16,5 +16,5 @@ Every briefing includes a **History File** with real, sourced history about the 
 Art slots: `assets/manifest.js`. Design: `Black Berets Design Script.md`. Art prompts: `Black Berets Gemini Prompt Pack.md`.
 
 ## Audio credits
-- Menu music: "FUNK IT" (Freesound #717168), CC0.
+- Menu music: "basementfunk" (Freesound #628649), CC0.
 - Night ambience: "Ambience City Quiet Night Air Tone" (Freesound #427841) mixed with "Rolling Wind - looping" (Freesound #210220), both CC0.

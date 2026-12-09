@@ -37,7 +37,7 @@ const _coldOpen=coldOpen;coldOpen=function(){_coldOpen();const co=OV.querySelect
 /* menu music: plays on every non-gameplay screen, fades out when a mission starts */
 (function(){let cur=0;
   setInterval(()=>{const m=ART.audio&&ART.audio.music_menu;if(!m)return;
-    const want=SETTINGS.music!==false&&AUDIO.settings.sound&&UI.mode!=='play'&&UI.mode!=='pause'&&!UI.radio;
+    const want=SETTINGS.music!==false&&AUDIO.settings.sound&&UI.mode!=='play'&&UI.mode!=='pause'&&!UI.radio&&!UI.story;
     const tgt=want?.32:0;cur+=(tgt-cur)*.25;if(Math.abs(cur-tgt)<.01)cur=tgt;
     try{m.loop=true;m.volume=cur;if(cur>0&&m.paused)m.play().catch(()=>{});if(cur===0&&!m.paused)m.pause();}catch(e){}},200);
   addEventListener('pointerdown',()=>{const m=ART.audio&&ART.audio.music_menu;if(m&&m.paused&&UI.mode!=='play'&&SETTINGS.music!==false&&AUDIO.settings.sound)m.play().catch(()=>{});},{passive:true});})();
