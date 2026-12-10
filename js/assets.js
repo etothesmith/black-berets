@@ -41,10 +41,10 @@ function drawActorSprite(c,key,anim,facing,t,x,y,alpha,tint){
   const s=A.s;let dn=dirName(facing),flip=false;let row=s.dirs.indexOf(dn);
   if(row<0&&MIRROR[dn]){row=s.dirs.indexOf(MIRROR[dn]);flip=row>=0;}
   if(row<0)row=0;
-  let fr=Math.floor(t*s.fps);fr=s.once||anim==='dead'?Math.min(s.frames-1,fr):fr%s.frames;if(anim==='dead')fr=s.frames-1;
+  const fpsK=(A===set.walk&&anim==='run')?1.7:(A===set.walk&&anim==='carry')?.75:1;let fr=Math.floor(t*s.fps*fpsK);fr=s.once||anim==='dead'?Math.min(s.frames-1,fr):fr%s.frames;if(anim==='dead')fr=s.frames-1;
   const[fw,fh]=s.frame,[ax,ay]=s.anchor,sc=s.scale;
   /* single-pose sheets (painted turnarounds): animate in code */
-  const proc=A!==set[anim]||s.frames===1;
+  const proc=s.frames===1||(A!==set[anim]&&A!==set.walk);
   c.save();c.translate(x,y);if(flip)c.scale(-1,1);if(alpha!=null)c.globalAlpha*=alpha;
   if(proc){
     if(anim==='dead'){c.translate(0,-3);c.rotate(-Math.PI/2*.94);c.translate(fh*sc*.12,0);c.globalAlpha*=.92;}

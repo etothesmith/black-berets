@@ -32,17 +32,17 @@ window.SS_ASSET_MANIFEST = {
   actorDefaults: { frame:[128,192], anchor:[64,186], scale:0.3,
                    dirs:['S','SE','E','NE','N'], mirror:true },
   actors: {
-    hawk:{ anims:{ idle:{file:'actors/hawk.png',frames:1,fps:1} } },
-    ghost:{ anims:{ idle:{file:'actors/ghost.png',frames:1,fps:1} } },
-    sparks:{ anims:{ idle:{file:'actors/sparks.png',frames:1,fps:1} } },
-    drift:{ anims:{ idle:{file:'actors/drift.png',frames:1,fps:1} } },
-    veil:{ anims:{ idle:{file:'actors/veil.png',frames:1,fps:1} } },
-    veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform.png',frames:1,fps:1} } },
-    wren:{ anims:{ idle:{file:'actors/wren.png',frames:1,fps:1} } },
-    guard:{ anims:{ idle:{file:'actors/guard.png',frames:1,fps:1} } },
-    officer:{ anims:{ idle:{file:'actors/officer.png',frames:1,fps:1} } },
-    general:{ anims:{ idle:{file:'actors/general.png',frames:1,fps:1} } },
-    scientist:{ anims:{ idle:{file:'actors/scientist.png',frames:1,fps:1} } }
+    hawk:{ anims:{ idle:{file:'actors/hawk_idle.png',frames:1,fps:1}, walk:{file:'actors/hawk_walk.png',frames:6,fps:10} } },
+    ghost:{ anims:{ idle:{file:'actors/ghost_idle.png',frames:1,fps:1}, walk:{file:'actors/ghost_walk.png',frames:6,fps:10} } },
+    sparks:{ anims:{ idle:{file:'actors/sparks_idle.png',frames:1,fps:1}, walk:{file:'actors/sparks_walk.png',frames:6,fps:10} } },
+    drift:{ anims:{ idle:{file:'actors/drift_idle.png',frames:1,fps:1}, walk:{file:'actors/drift_walk.png',frames:6,fps:10} } },
+    veil:{ anims:{ idle:{file:'actors/veil_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_walk.png',frames:6,fps:10} } },
+    veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_uniform_walk.png',frames:6,fps:10} } },
+    wren:{ anims:{ idle:{file:'actors/wren_idle.png',frames:1,fps:1}, walk:{file:'actors/wren_walk.png',frames:6,fps:10} } },
+    guard:{ anims:{ idle:{file:'actors/guard_idle.png',frames:1,fps:1}, walk:{file:'actors/guard_walk.png',frames:6,fps:10} } },
+    officer:{ anims:{ idle:{file:'actors/officer_idle.png',frames:1,fps:1}, walk:{file:'actors/officer_walk.png',frames:6,fps:10} } },
+    general:{ anims:{ idle:{file:'actors/general_idle.png',frames:1,fps:1}, walk:{file:'actors/general_walk.png',frames:6,fps:10} } },
+    scientist:{ anims:{ idle:{file:'actors/scientist_idle.png',frames:1,fps:1}, walk:{file:'actors/scientist_walk.png',frames:6,fps:10} } }
   },
 
   /* ---------- PROPS (single images standing on a tile) ----------
