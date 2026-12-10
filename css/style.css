@@ -394,3 +394,14 @@ body.sigFlash #c{filter:contrast(1.3) saturate(.3) sepia(.3)}
 .hproTxt b{font:24px Impact,"Arial Black",sans-serif;letter-spacing:1px;color:#ffcf6a;line-height:1}
 .hproTxt em{font-style:normal;font-size:12px;color:#d9ccb4;margin-top:5px;line-height:1.35}
 @media(max-width:700px){.hproPic{min-height:84px}.hproTxt b{font-size:20px}}
+
+/* upgrade pack: branching skills */
+.pkTier{margin:8px 0;padding:8px;border:1px solid #2a3644;border-radius:8px;background:#0f161e}
+.pkTier.lock{opacity:.55}.pkTier.next{border-color:#ffcf6a66}
+.pkLv{font-size:11px;letter-spacing:.12em;color:#ffcf6a;margin-bottom:6px}
+.pkPair{display:flex;gap:6px;align-items:stretch}.pkOr{align-self:center;color:#6d7d8e;font-size:11px;text-transform:uppercase}
+.pkOpt{flex:1;display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:6px;background:#16202b;border:1px solid #243140;font-size:13px}
+.pkOpt small{color:#9fb0c2;line-height:1.3}.pkOpt .btn{margin-top:auto;padding:6px 8px;font-size:12px}
+.pkOpt.own{border-color:#7fe06b;background:#14261a}.pkOpt.off{opacity:.4}.pkOpt .pk{color:#7fe06b;font-size:11px;font-weight:bold;margin-top:auto}
+.crTools{font-size:13px;color:#c9d3dd;margin:6px 0}
+@media(max-width:520px){.pkPair{flex-direction:column}.pkOr{align-self:flex-start}}
