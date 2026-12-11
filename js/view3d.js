@@ -20,7 +20,7 @@ V3.init=function(){if(V3.r)return true;if(!V3.supported())return false;
   const c3=document.createElement('canvas');c3.id='c3';cv.parentNode.insertBefore(c3,cv);V3.c3=c3;
   const mobile=matchMedia('(pointer:coarse)').matches;V3.mobile=mobile;
   const r=new THREE.WebGLRenderer({canvas:c3,antialias:!mobile,powerPreference:'high-performance'});
-  r.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.3:1.75));r.outputEncoding=THREE.sRGBEncoding;
+  V3.basePR=Math.min(devicePixelRatio||1,mobile?1.3:1.75);V3.prK=1;r.setPixelRatio(V3.basePR);r.outputEncoding=THREE.sRGBEncoding;
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.15;V3.r=r;
   V3.scene=new THREE.Scene();V3.cam=new THREE.PerspectiveCamera(60,1,.05,140);
   V3.resize();addEventListener('resize',V3.resize);
@@ -63,7 +63,7 @@ V3.build=function(){
   W.add(new THREE.AmbientLight(M.amb,M.ambI));W.add(new THREE.HemisphereLight(M.hemiS,M.hemiG,M.hemiI));
   const moon=new THREE.DirectionalLight(M.moon,M.moonI);moon.position.set(-20,40,-12);W.add(moon);
   buildFloor3();buildWalls3();buildProps3();buildFX3();buildSky3();
-  V3.lampLights=[];const n=V3.mobile?4:7;for(let i=0;i<n;i++){const L=new THREE.PointLight(M.lamp,0,8.5,1.6);W.add(L);V3.lampLights.push(L);}
+  V3.lampLights=[];const n=V3.mobile?2:4;for(let i=0;i<n;i++){const L=new THREE.PointLight(M.lamp,0,8.5,1.6);W.add(L);V3.lampLights.push(L);}
 };
 
 function buildFloor3(){
@@ -286,8 +286,12 @@ function updateCamera3(dt){const cam3=V3.cam,c=camTarget();if(!c)return;
   if(k<1){cam3.position.set(tx,ty,tz);}cam3.lookAt(piv.x+rx*sh,piv.y,piv.z+ry*sh);cam3.updateProjectionMatrix();}
 
 /* ---------- per-frame ---------- */
+/* adaptive resolution: drop pixels when frames run long, win them back when there's headroom */
+function adaptRes(){const now=performance.now(),d=V3.lastT?now-V3.lastT:16;V3.lastT=now;if(d>200)return;V3.ema=V3.ema==null?d:V3.ema*.92+d*.08;
+  if(now-(V3.resT||0)<1200)return;let k=V3.prK;if(V3.ema>23)k=Math.max(.55,k*.88);else if(V3.ema<15.5)k=Math.min(1,k*1.06);
+  if(Math.abs(k-V3.prK)>.03){V3.prK=k;V3.r.setPixelRatio(V3.basePR*k);V3.resize();V3.resT=now;}}
 V3.render=function(dt){
-  if(!V3.init())return false;
+  if(!V3.init())return false;adaptRes();
   if(V3.map!==MAP||V3.theme!==THEME()||(V3.dirty&&performance.now()-V3.lastBuild>500)){V3.build();V3.camInit=false;}
   V3.c3.style.display='block';cv.style.background='transparent';V3.frame=(V3.frame||0)+1;
   updateCamera3(dt);const cp=V3.cam.position;
