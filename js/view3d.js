@@ -203,9 +203,9 @@ function buildFX3(){const W=V3.world,M=V3.mood;
     pool.position.set(L.x,.018,L.y);W.add(pool);
     const head=new THREE.Sprite(new THREE.SpriteMaterial({map:V3.glowTex,color:M.lamp,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));head.scale.set(1.1,1.1,1);head.position.set(L.x,L.h,L.y);W.add(head);}
   // rain / snow
-  V3.rain=null;if(MISSION.rain||THEME()==='arctic'){const n=V3.mobile?700:1600,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=Math.random()*30-15;pos[i*3+1]=Math.random()*12;pos[i*3+2]=Math.random()*30-15;}
+  const snowy=THEME()==='arctic'||/snow/i.test(MISSION.sub||'');V3.rain=null;if(MISSION.rain||snowy){const n=V3.mobile?700:1600,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=Math.random()*30-15;pos[i*3+1]=Math.random()*12;pos[i*3+2]=Math.random()*30-15;}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-    const snow=THEME()==='arctic';V3.rain=new THREE.Points(g,new THREE.PointsMaterial({color:snow?0xffffff:0x9fb0c8,size:snow?.07:.035,transparent:true,opacity:snow?.9:.55,depthWrite:false}));V3.rain.snow=snow;W.add(V3.rain);}
+    const snow=snowy;V3.rain=new THREE.Points(g,new THREE.PointsMaterial({color:snow?0xffffff:0x9fb0c8,size:snow?.07:.035,transparent:true,opacity:snow?.9:.55,depthWrite:false}));V3.rain.snow=snow;W.add(V3.rain);}
   // particles + tracers (refilled every frame)
   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(600*3),3));pg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(600*3),3));
   V3.parts=new THREE.Points(pg,new THREE.PointsMaterial({size:.07,vertexColors:true,depthWrite:false}));V3.parts.frustumCulled=false;W.add(V3.parts);
