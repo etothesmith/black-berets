@@ -332,17 +332,16 @@ const _v3=new THREE.Vector3();
 function proj(x,y,h){_v3.set(x,h,y).project(V3.cam);if(_v3.z>1)return null;return[(_v3.x+1)/2*VW,(1-_v3.y)/2*VH,_v3.z];}
 function drawOverlay3(){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);ctx.textAlign='center';
-  const bub=(p,text,col)=>{ctx.font='bold 13px Arial,sans-serif';const w=ctx.measureText(text).width+16;ctx.fillStyle='rgba(250,246,236,.95)';rr(ctx,p[0]-w/2,p[1]-28,w,22,8);ctx.fill();
-    ctx.beginPath();ctx.moveTo(p[0]-5,p[1]-6);ctx.lineTo(p[0]+5,p[1]-6);ctx.lineTo(p[0],p[1]);ctx.fill();ctx.fillStyle=col||'#111';ctx.fillText(text,p[0],p[1]-12);};
+  const bub=(p,text,col)=>sayText(ctx,text,p[0],p[1]-10,col,14);
   for(const g of G.guards){if(g.dead||g.carriedBy>=0)continue;const top=(g.z||0)*K3+(g.dog?.7:1.35);const p=proj(g.x,g.y,top);if(!p)continue;
     const far=Math.hypot(g.x-V3.cam.position.x,g.y-V3.cam.position.z)>22;if(far)continue;
     if(g.ko){label(ctx,'z z',p[0],p[1],'#9fd0ff',12);continue;}
     if(g.state==='alert')label(ctx,'!',p[0],p[1],'#ff3b2f',22);else if(g.state==='suspicious')label(ctx,'?',p[0],p[1],'#ffd23a',20);
-    if(g.bark)bub([p[0],p[1]-(g.state!=='patrol'?18:0)],g.bark.text,'#222');
+    if(g.bark)bub([p[0],p[1]-(g.state!=='patrol'?18:0)],g.bark.text,'#f4efe2');
     if(g.radioT>0){ctx.save();ctx.translate(p[0],p[1]-44);const k=Math.max(0,g.radioT/(g.radioT0||2.6));ctx.fillStyle='rgba(10,6,6,.78)';ctx.beginPath();ctx.arc(0,0,13,0,TAU);ctx.fill();
       ctx.strokeStyle='#ff5a46';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,13,-PI/2,-PI/2+TAU*k);ctx.stroke();drawPropArt(ctx,'radio',0,9);ctx.restore();label(ctx,'RADIOING',p[0],p[1]-62,'#ff7a5a',9);}
     if(g.sent)label(ctx,`ORDERS ${Math.ceil(g.sent.t)}s`,p[0],p[1]-20,'#e08fff',10);}
-  for(const c of G.squad){if(c.dead||!c.bark||(V3.mode==='1st'&&c.id===G.sel))continue;const p=proj(c.x,c.y,1.45);if(p)bub(p,c.bark.text,'#1a3a1a');}
+  for(const c of G.squad){if(c.dead||!c.bark||(V3.mode==='1st'&&c.id===G.sel))continue;const p=proj(c.x,c.y,1.45);if(p)bub(p,c.bark.text,SQUAD_DEFS[c.key].color);}
   // objectives: diamond marker, pinned to the screen edge when off-screen
   for(const o of MISSION.objectives||[]){if(o.x==null||(G.obj[o.id]&&G.obj[o.id].done))continue;if(o.hidden&&!(G.obj[o.id]&&G.obj[o.id].shown))continue;
     _v3.set(o.x,1.6,o.y).project(V3.cam);let sx=(_v3.x+1)/2*VW,sy=(1-_v3.y)/2*VH;const behind=_v3.z>1;if(behind){sx=VW-sx;sy=VH-40;}

@@ -604,9 +604,7 @@ function render(dt){
       if(m>.05&&m<1){ctx.fillStyle='#000a';ctx.fillRect(px-10,py+3,20,4);ctx.fillStyle='#ffd24a';ctx.fillRect(px-10,py+3,20*Math.min(1,m),4);}}
     if(g.officer)label(ctx,'★',px+12,py+6,'#d9b23a',11);
     if(g.vip)label(ctx,'VIP · ALIVE',px,py-16,'#ffe9a0',11);
-    if(g.bark){ctx.font='12px "Trebuchet MS",sans-serif';const w=ctx.measureText(g.bark.text).width+12,by=py-18-(g.idn%3)*16;ctx.globalAlpha=Math.min(1,g.bark.t*2);
-      ctx.fillStyle='#f2efe6';rr(ctx,px-w/2,by-14,w,18,5);ctx.fill();ctx.beginPath();ctx.moveTo(px-4,by+4);ctx.lineTo(px+4,by+4);ctx.lineTo(px,by+9);ctx.fill();
-      ctx.fillStyle='#1a1a1a';ctx.fillText(g.bark.text,px,by-1);ctx.globalAlpha=1;}}
+    if(g.bark){const by=py-18-(g.idn%3)*16;ctx.globalAlpha=Math.min(1,g.bark.t*2);sayText(ctx,g.bark.text,px,by-1,'#f4efe2',12);ctx.globalAlpha=1;}}
   for(const cm of G.squad){if(cm.dead)continue;const[px,py]=P(cm.x,cm.y,cm.gait==='crouch'?34:46);
     if(s===cm||cm.hp<cm.maxHp)for(let i=0;i<cm.maxHp;i++){ctx.fillStyle=i<cm.hp?'#3cd46a':'#4a2226';ctx.fillRect(px-cm.maxHp*4+i*8+1,py,6,3);}
     if(cm.carrying>=0)label(ctx,'BODY',px,py-6,'#ffd24a',10);}
@@ -616,8 +614,7 @@ function render(dt){
     if(cm.freed===false)label(ctx,'CAPTIVE',px,py-2,'#ff9ab0',11);
     if(cm.action&&cm.action.t==='interact'&&cm.action.prog>0){const o=objDef(cm.action.oi),k=Math.min(1,cm.action.prog/(o.dur||3));
       ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(px,py-14,9,0,TAU);ctx.stroke();ctx.strokeStyle='#8fd2ff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py-14,9,-PI/2,-PI/2+k*TAU);ctx.stroke();}
-    if(cm.bark){ctx.font='12px "Trebuchet MS",sans-serif';const w=ctx.measureText(cm.bark.text).width+12,by=py-12;ctx.globalAlpha=Math.min(1,cm.bark.t*2);
-      ctx.fillStyle=SQUAD_DEFS[cm.key].color;rr(ctx,px-w/2,by-14,w,18,5);ctx.fill();ctx.fillStyle='#0a0f16';ctx.fillText(cm.bark.text,px,by-1);ctx.globalAlpha=1;}
+    if(cm.bark){const by=py-12;ctx.globalAlpha=Math.min(1,cm.bark.t*2);sayText(ctx,cm.bark.text,px,by-1,SQUAD_DEFS[cm.key].color,12);ctx.globalAlpha=1;}
     if(cm.distract>=0){const g=G.guards[cm.distract];if(g){const a=P(cm.x,cm.y,30),b=P(g.x,g.y,30);ctx.strokeStyle='rgba(224,143,255,.7)';ctx.setLineDash([2,4]);ctx.lineWidth=1.5;ln(ctx,a[0],a[1],b[0],b[1]);ctx.setLineDash([]);
       label(ctx,Math.ceil(g.distractT)+'s',(a[0]+b[0])/2,(a[1]+b[1])/2-4,'#e08fff',11);}}}
   for(const f of RS.fx)if(f.type==='text'){const k=1-f.t/f.max,[px,py]=P(f.x,f.y,f.z+k*30);ctx.globalAlpha=Math.min(1,f.t*2);label(ctx,f.text,px,py,f.col,15);ctx.globalAlpha=1;}
