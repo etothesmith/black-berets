@@ -273,7 +273,9 @@ function camTarget(){const c=G.squad[G.sel]&&!G.squad[G.sel].dead?G.squad[G.sel]
 V3.fwd=function(){return{x:Math.cos(V3.yaw),y:Math.sin(V3.yaw)};};
 function updateCamera3(dt){const cam3=V3.cam,c=camTarget();if(!c)return;
   const crouch=c.gait==='crouch'||c.roll;const fx=Math.cos(V3.yaw),fy=Math.sin(V3.yaw);
-  if(V3.mode==='1st'){const eye=(crouch?.66:V3_EYE)+(c.z||0)*K3+(c.swim?-.2:0);cam3.fov=74;
+  if(V3.mode==='1st'){const run=c.moving&&(c.gait==='run'||c.runOnce);V3.bobA=(V3.bobA||0)+(c.moving?1:0)*(Math.min(1,dt*6));V3.bobA*=c.moving?1:Math.max(0,1-dt*6);
+    const bob=c.moving?Math.sin((c.odo||0)*PI*(run?1.25:1.6))*(run?.045:crouch?.018:.028):0;const eye=(crouch?.66:V3_EYE)+(c.z||0)*K3+(c.swim?-.2:0)+bob;
+    V3.fovK=(V3.fovK||74)+((run?81:74)-(V3.fovK||74))*Math.min(1,dt*4);cam3.fov=V3.fovK;
     const px=c.x+fx*.12,py=c.y+fy*.12;cam3.position.set(px,eye,py);const p=V3.fpPitch;
     cam3.lookAt(px+fx*Math.cos(p),eye+Math.sin(p),py+fy*Math.cos(p));cam3.updateProjectionMatrix();return;}
   cam3.fov=58;const piv={x:c.x,y:(crouch?.75:1.05)+(c.z||0)*K3,z:c.y};const d=V3.dist,cp=Math.cos(V3.pitch),sp=Math.sin(V3.pitch);

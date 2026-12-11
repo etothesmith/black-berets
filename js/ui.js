@@ -275,7 +275,7 @@ function panInput(dt){
   if(keys.has('a')||keys.has('arrowleft'))dx-=sp;if(keys.has('d')||keys.has('arrowright'))dx+=sp;
   if(mouse&&document.hasFocus()){const m=12;if(mouse.x<m)dx-=sp;if(mouse.x>VW-m)dx+=sp;if(mouse.y<m)dy-=sp;}
   if(dx||dy){cam.x+=dx;cam.y+=dy;cam.follow=-1;clampCam();}
-  if(cam.follow>=0){const c=G.squad[cam.follow];if(c&&!c.dead){const[X,Y]=P(c.x,c.y);cam.x+=(X-cam.x)*Math.min(1,dt*4);cam.y+=(Y-cam.y)*Math.min(1,dt*4);}}
+  if(cam.follow>=0){const c=G.squad[cam.follow];if(c&&!c.dead){const lead=(typeof INPUT!=='undefined'&&INPUT.moving&&c.id===G.sel)?(c.gait==='run'||c.runOnce?2.2:1.4):0;cam.lead=(cam.lead||0)+(lead-(cam.lead||0))*Math.min(1,dt*2.5);const[X,Y]=P(c.x+Math.cos(c.facing)*cam.lead,c.y+Math.sin(c.facing)*cam.lead);cam.x+=(X-cam.x)*Math.min(1,dt*4);cam.y+=(Y-cam.y)*Math.min(1,dt*4);}}
 }
 
 /* ---------- top buttons ---------- */
