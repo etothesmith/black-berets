@@ -108,12 +108,12 @@ const CREW_TOOLS={hawk:'Knife, chokehold, carry bodies, whistle, <b>throwing kni
 
 /* ---------- 3 · NEW CREW ABILITIES ---------- */
 Object.assign(ICON,{
-  tknife:'M4 20l8-8M12 12l7-7 1 4-4 4zM6 14l4 4',
-  ping:'M3 12h6M12 4v4M12 16v4M15 12h6M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 7l2-2M5 19l2-2',
-  trap:'M3 18h18M6 18V9M18 18V9M6 11l12 4M12 6l1 3',
-  drag:'M3 16c2-2 4 2 6 0s4 2 6 0 4 2 6 0M12 3v8M9 8l3 3 3-3',
-  orders:'M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h3M14 16l2 2 3-4',
-  heal:'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z'});
+  tknife:'M13 11l7-7v3l-5 5zM13 11l-3 3M10 14l-2.5 2.5M2.5 9H7M2 13h5M3.5 17H7',
+  ping:'M18 3v18M3 19l15-9M18 10L6 4M20 8l1.6-1.6M20.4 10h2.1M20 12l1.6 1.6',
+  trap:'M5 20V9M19 20V9M5 12l14 3M3 20h18M12 13.6V16M10.4 16a1.6 1.6 0 0 0 3.2 0z',
+  drag:'M3 13c2-1.5 3 1.5 5 0s3 1.5 5 0 3 1.5 5 0 2 1.5 3 0M12 2v8M9 7l3 3 3-3M3 19c2-1.5 3 1.5 5 0s3 1.5 5 0 3 1.5 5 0 2 1.5 3 0',
+  orders:'M6 3h9l4 4v14H6zM15 3v4h4M9 10h7M9 13h7M9 16h3M14 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+  heal:'M4 8h16v12H4zM9 8V5h6v3M12 11v6M9 14h6'});
 SKILLS.hawk.push({k:'tknife',label:'Throw',key:'G',target:'guard',count:'tknives'});
 SKILLS.ghost.push({k:'ping',label:'Ricochet',key:'G',target:'ground'});
 SKILLS.sparks.push({k:'trap',label:'Tripwire',key:'F',target:'ground',count:'traps'});
@@ -144,7 +144,7 @@ const UP_execOrder=execOrder;execOrder=function(c,o){
   switch(o.t){
     case'tknife':{const g=G.guards[o.g],why=crewProblem(c,'tknife',g);if(why){toast(why);return;}
       c.tknives--;c.facing=Math.atan2(g.y-c.y,g.x-c.x);c.path=[];c.action=null;c.atkT=.35;
-      RS.fx.push({type:'tracer',x1:c.x,y1:c.y,z1:18,x2:g.x,y2:g.y,z2:g.z+16,t:.18,col:'rgba(230,230,230,.9)'});sfx('knife');killGuard(g,'knife');G.skill=null;refreshSkills();return;}
+      RS.fx.push({type:'tracer',x1:c.x,y1:c.y,z1:18,x2:g.x,y2:g.y,z2:g.z+16,t:.18,col:'rgba(230,230,230,.9)'});sfx('knife');killGuard(g,'knife');g.knifeIn=true;G.skill=null;refreshSkills();return;}
     case'ping':{const d=Math.hypot(o.x-c.x,o.y-c.y),free=perkOn('ghost','subsonic');
       if(d>PING_RANGE){toast(`Too far (${PING_RANGE} tiles).`);return;}if(!los(c.x,c.y,o.x,o.y)){toast('No line of sight to that spot.');return;}
       if(!free&&c.ammo<=0){toast('Out of ammo.');return;}if(!free)c.ammo--;
@@ -260,7 +260,7 @@ const UP_killGuard=killGuard;killGuard=function(g,how){
     o.alertPos=shooter?{x:shooter.x,y:shooter.y}:{x:g.x,y:g.y};g.reported=true;
     if(!o.fixed&&!o.water&&shooter&&Math.hypot(shooter.x-g.x,shooter.y-g.y)>2.2){const cv=coverFrom(o,shooter.x,shooter.y);if(cv){o.path=findPath(o.x,o.y,cv.x,cv.y)||[];o.coverT=2.5;}}
     if(o.dog){raiseAlarm(g.x,g.y);bark(o,BARKS.dogAlert);continue;}
-    if(!o.radioT&&G.alarm.t<=0){o.radioT=o.officer?1.2:2.6;bark(o,['Man down! Man DOWN!','Sniper! Get down!','He just dropped! Radio it in!']);}
+    if(!o.radioT&&G.alarm.t<=0){o.radioT=o.radioT0=o.officer?1.2:2.6;bark(o,['Man down! Man DOWN!','Sniper! Get down!','He just dropped! Radio it in!']);}
   }
 };
 function coverFrom(g,sx,sy){
@@ -348,9 +348,36 @@ const UP_updateWorld=updateWorld;updateWorld=function(dt){
 const UP_immObjs=immObjs;immObjs=function(objs,v){
   UP_immObjs(objs,v);if(!G||G.demo)return;
   for(const t of G.traps||[])if(inView(v,t.x,t.y))objs.push({k:t.x+t.y-.3,d:c=>{const[px,py]=P(t.x,t.y);
+    if(drawPropArt(c,'tripwire',px,py)){if(t.arm<=0&&Math.floor(NOW*2)%2){c.fillStyle='#ff3b2f';c.fillRect(px-1,py-26,2,2);}return;}
     c.strokeStyle=t.arm>0?'rgba(255,178,74,.5)':'rgba(255,178,74,.9)';c.lineWidth=1.2;c.beginPath();c.moveTo(px-10,py-2);c.lineTo(px+10,py+2);c.stroke();
     c.fillStyle='#3a2a1a';c.fillRect(px-11,py-6,3,6);c.fillRect(px+8,py-2,3,6);if(Math.floor(NOW*2)%2){c.fillStyle='#ff3b2f';c.fillRect(px-11,py-8,3,2);}}});
   for(const g of G.guards){if(g.dead||!inView(v,g.x,g.y))continue;
-    if(g.radioT>0)objs.push({k:g.x+g.y+.05,d:c=>{const[px,py]=P(g.x,g.y,64);c.textAlign='center';label(c,`📻 RADIOING ${g.radioT.toFixed(1)}`,px,py,'#ff7a5a',11);}});
-    else if(g.sent)objs.push({k:g.x+g.y+.05,d:c=>{const[px,py]=P(g.x,g.y,60);c.textAlign='center';label(c,`ORDERS ${Math.ceil(g.sent.t)}`,px,py,'#e08fff',10);}});}
+    if(g.radioT>0)objs.push({k:g.x+g.y+.05,d:c=>drawRadioMarker(c,g)});
+    else if(g.sent)objs.push({k:g.x+g.y+.05,d:c=>{const[px,py]=P(g.x,g.y,64);drawPropArt(c,'orders_doc',px,py-4+Math.sin(NOW*3)*1.5);c.textAlign='center';label(c,`${Math.ceil(g.sent.t)}s`,px,py+10,'#e08fff',10);}});}
+  for(const g of G.guards){if(!g.dead||g.carriedBy>=0||g.stashed||g.sunk||!inView(v,g.x,g.y))continue;
+    if(g.knifeIn)objs.push({k:g.x+g.y+.02,d:c=>{const[px,py]=P(g.x+.25,g.y-.1);drawPropArt(c,'knife_stuck',px,py);}});
+    if(g.spear)objs.push({k:g.x+g.y+.02,d:c=>{const[px,py]=P(g.x+.3,g.y+.2);drawPropArt(c,'spear',px,py);}});}
+  for(const cm of G.squad)if(active(cm)&&cm.action&&cm.action.t==='heal'&&cm.action.prog>0)objs.push({k:cm.x+cm.y+.01,d:c=>{const[px,py]=P(cm.x+.35,cm.y+.15);drawPropArt(c,'medbag',px,py);}});
 };
+
+/* radio call marker: walkie-talkie with a countdown ring */
+function drawRadioMarker(c,g){const[px,py]=P(g.x,g.y,96),k=Math.max(0,g.radioT/(g.radioT0||2.6)),pulse=.5+.5*Math.sin(NOW*14);
+  c.save();c.translate(px,py);
+  c.fillStyle='rgba(10,6,6,.78)';c.beginPath();c.arc(0,0,13,0,TAU);c.fill();
+  c.strokeStyle='rgba(255,90,70,.25)';c.lineWidth=3;c.beginPath();c.arc(0,0,13,0,TAU);c.stroke();
+  c.strokeStyle='#ff5a46';c.beginPath();c.arc(0,0,13,-PI/2,-PI/2+TAU*k);c.stroke();
+  if(!drawPropArt(c,'radio',0,2)){c.fillStyle='#d9d3c7';rr(c,-4,-5,8,12,2);c.fill();c.fillStyle='#2a2a2a';c.fillRect(-2.5,-2.5,5,3.2);
+  c.strokeStyle='#d9d3c7';c.lineWidth=1.6;c.beginPath();c.moveTo(2.5,-5);c.lineTo(2.5,-10);c.stroke();}
+  c.fillStyle=`rgba(255,70,50,${.5+.5*pulse})`;c.beginPath();c.arc(2.5,-10.5,1.8,0,TAU);c.fill();
+  c.strokeStyle=`rgba(255,120,90,${.35+.5*pulse})`;c.lineWidth=1.3;c.beginPath();c.arc(5,-8,4,-PI/3,PI/6);c.stroke();c.beginPath();c.arc(5,-8,7,-PI/3,PI/6);c.stroke();
+  c.restore();c.textAlign='center';label(c,'RADIOING',px,py-19,'#ff7a5a',9);}
+
+/* ---------- 6 · ACTION POSES (painted sheets: throw / work / reach) ---------- */
+const POSE_OF={knife:'throw',tknife:'throw',shoot:'throw',ping:'throw',noise:'throw',smoke:'throw',
+  tie:'work',interact:'work',charge:'work',trap:'work',heal:'work',pickup:'work',uniform:'work',
+  choke:'reach',sedate:'reach',distract:'reach',orders:'reach',drag:'reach',carry:'reach'};
+const UP_animOf=animOf;animOf=function(u,isCmd){const a=UP_animOf(u,isCmd);
+  if(isCmd&&a==='attack'&&u.pose){const set=ART.actors[u.key==='veil'&&u.disguised?'veil_uniform':u.key];if(set&&set[u.pose])return u.pose;}
+  return a;};
+const UP2_execOrder=execOrder;execOrder=function(c,o){if(c&&POSE_OF[o.t])c.pose=POSE_OF[o.t];UP2_execOrder(c,o);};
+const UP2_updateCommando=updateCommando;updateCommando=function(c,dt){if(c.action&&POSE_OF[c.action.t])c.pose=POSE_OF[c.action.t];UP2_updateCommando(c,dt);};

@@ -32,13 +32,13 @@ window.SS_ASSET_MANIFEST = {
   actorDefaults: { frame:[128,192], anchor:[64,186], scale:0.3,
                    dirs:['S','SE','E','NE','N'], mirror:true },
   actors: {
-    hawk:{ anims:{ idle:{file:'actors/hawk_idle.png',frames:1,fps:1}, walk:{file:'actors/hawk_walk.png',frames:6,fps:10} } },
-    ghost:{ anims:{ idle:{file:'actors/ghost_idle.png',frames:1,fps:1}, walk:{file:'actors/ghost_walk.png',frames:6,fps:10} } },
-    sparks:{ anims:{ idle:{file:'actors/sparks_idle.png',frames:1,fps:1}, walk:{file:'actors/sparks_walk.png',frames:6,fps:10} } },
-    drift:{ anims:{ idle:{file:'actors/drift_idle.png',frames:1,fps:1}, walk:{file:'actors/drift_walk.png',frames:6,fps:10} } },
-    veil:{ anims:{ idle:{file:'actors/veil_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_walk.png',frames:6,fps:10} } },
+    hawk:{ anims:{ idle:{file:'actors/hawk_idle.png',frames:1,fps:1}, walk:{file:'actors/hawk_walk.png',frames:6,fps:10}, throw:{file:'actors/hawk_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/hawk_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/hawk_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
+    ghost:{ anims:{ idle:{file:'actors/ghost_idle.png',frames:1,fps:1}, walk:{file:'actors/ghost_walk.png',frames:6,fps:10}, throw:{file:'actors/ghost_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/ghost_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/ghost_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
+    sparks:{ anims:{ idle:{file:'actors/sparks_idle.png',frames:1,fps:1}, walk:{file:'actors/sparks_walk.png',frames:6,fps:10}, throw:{file:'actors/sparks_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/sparks_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/sparks_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
+    drift:{ anims:{ idle:{file:'actors/drift_idle.png',frames:1,fps:1}, walk:{file:'actors/drift_walk.png',frames:6,fps:10}, throw:{file:'actors/drift_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/drift_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/drift_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
+    veil:{ anims:{ idle:{file:'actors/veil_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_walk.png',frames:6,fps:10}, throw:{file:'actors/veil_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/veil_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/veil_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
     veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_uniform_walk.png',frames:6,fps:10} } },
-    wren:{ anims:{ idle:{file:'actors/wren_idle.png',frames:1,fps:1}, walk:{file:'actors/wren_walk.png',frames:6,fps:10} } },
+    wren:{ anims:{ idle:{file:'actors/wren_idle.png',frames:1,fps:1}, walk:{file:'actors/wren_walk.png',frames:6,fps:10}, throw:{file:'actors/wren_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/wren_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/wren_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
     guard:{ anims:{ idle:{file:'actors/guard_idle.png',frames:1,fps:1}, walk:{file:'actors/guard_walk.png',frames:6,fps:10} } },
     officer:{ anims:{ idle:{file:'actors/officer_idle.png',frames:1,fps:1}, walk:{file:'actors/officer_walk.png',frames:6,fps:10} } },
     general:{ anims:{ idle:{file:'actors/general_idle.png',frames:1,fps:1}, walk:{file:'actors/general_walk.png',frames:6,fps:10} } },
@@ -52,6 +52,12 @@ window.SS_ASSET_MANIFEST = {
     palm:     { file:'props/palm.png',      anchor:[75,222], scale:0.5 },   // 128x256, Algiers palm tree
     car:      { file:'props/car.png',       anchor:[75,64],  scale:0.5 },   // 128x96, 1960s sedan, iso view, nose toward screen-right; flipped for the other axis
     crate:    { file:'props/dumpster.png',  anchor:[60,108], scale:0.5 },   // 128x112 (city dumpster; containers are drawn in code)
+    tripwire: { file:'props/tripwire.png',  anchor:[44,62], scale:0.5 },
+    knife_stuck:{ file:'props/knife_stuck.png', anchor:[16,38], scale:0.5 },
+    spear:    { file:'props/spear.png',     anchor:[32,26], scale:0.5 },
+    orders_doc:{ file:'props/orders_doc.png', anchor:[20,12], scale:0.5 },
+    medbag:   { file:'props/medbag.png',    anchor:[18,28], scale:0.5 },
+    radio:    { file:'props/radio.png',     anchor:[15,20], scale:0.5 },
     drums:    { file:'props/drums.png',     anchor:[64,118], scale:0.5 },   // 128x112, oil drums
     rocks:    { file:'props/rubble.png',    anchor:[64,84],  scale:0.5 },
     lamp:     { file:'props/streetlamp.png',anchor:[35,188], scale:0.5 },   // 64x256 street lamp
