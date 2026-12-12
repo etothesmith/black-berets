@@ -91,7 +91,13 @@ MISSIONS.forEach(distGrow);
 /* the district POIs are items with special kinds */
 const DI_startMission=startMission;startMission=function(idx,d){DI_startMission(idx,d);
   const M=MISSION.dist;if(!M)return;
-  for(const p of M.pois){const id='poi'+p.kind;if(G.items.some(i=>i.id===id))continue;G.items.push({id,kind:p.kind,x:p.x,y:p.y,label:p.label,taken:false,poi:1});}
+  const c0=G.squad.find(q=>q.freed!==false)||G.squad[0];
+  const reach=(x,y)=>{const p=findPath(c0.x,c0.y,x,y,false);if(!p||!p.length)return Math.hypot(c0.x-x,c0.y-y)<1;const e=p[p.length-1];return Math.hypot(e.x-x,e.y-y)<.9;};
+  for(const p of M.pois){const id='poi'+p.kind;if(G.items.some(i=>i.id===id))continue;let x=p.x,y=p.y;
+    if(!reach(x,y)){let best=null;for(let r=1;r<=10&&!best;r++)for(let dy=-r;dy<=r&&!best;dy++)for(let dx=-r;dx<=r&&!best;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+        const tx=Math.floor(p.x)+dx,ty=Math.floor(p.y)+dy;if(walkable(tx,ty)&&tileAt(tx,ty)!=='~'&&reach(tx+.5,ty+.5))best={x:tx+.5,y:ty+.5};}
+      if(!best)continue;x=best.x;y=best.y;}
+    G.items.push({id,kind:p.kind,x,y,label:p.label,taken:false,poi:1});}
   G.distTip=null;};
 const DI_takeItem=takeItem;takeItem=function(c,it){
   if(it.kind==='fuse'){it.taken=true;G.power=false;RS.dirtyGfx=true;sfx('pick');makeNoise(it.x,it.y,6,'noise');

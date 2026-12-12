@@ -105,6 +105,7 @@ function drawWallTile(c,x,y,t){
   else{poly(c,[A,B,C,D],base[2]);if(th==='city'){if(hash(x,y,17)<.08&&t!=='#'){c.fillStyle='#3a3f46';const q=P(x+.5,y+.5,h);c.fillRect(q[0]-5,q[1]-10,10,10);c.fillStyle='#262a30';ell(c,q[0],q[1]-10,5,2.5);c.fill();}}
     else{const s=.1;poly(c,[P(x+s,y+s,h),P(x+1-s,y+s,h),P(x+1-s,y+1-s,h),P(x+s,y+1-s,h)],'rgba(255,255,255,.12)');}}
   c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=1;if(!same(x,y+1))ln(c,D[0],D[1],C[0],C[1]);
+  if(typeof wallExtra==='function')wallExtra(c,x,y,t,h,same,th,tex);
 }
 function drawFence(c,x,y){
   const horiz=tileAt(x-1,y)==='f'||tileAt(x+1,y)==='f';

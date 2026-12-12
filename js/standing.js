@@ -14,7 +14,7 @@ function standingCool(){if(!G||!G.civs)return 1;const v=standing();if(v<55)retur
   return G.civs.some(c=>c.st!=='flee'&&Math.hypot(c.x-H.x,c.y-H.y)<H.r+3)?(v>=70?1.6:1.3):1;}
 /* neighbors: tips by standing, warn, misdirect, snitch */
 const ST_spawnCivs=spawnCivs;spawnCivs=function(){ST_spawnCivs();if(!G.civs)return;const v=standing(),R=seeded(MISSION.id+'st');
-  for(const c of G.civs){c.tipper=!MISSION.hub&&R()<Math.min(.9,.15+v/100);c.snitch=v<40&&R()<(40-v)/40*.7;c.cd=0;}
+  for(const[ci,c]of G.civs.entries()){c.look='civ'+(1+ci%3);c.tipper=!MISSION.hub&&R()<Math.min(.9,.15+v/100);c.snitch=v<40&&R()<(40-v)/40*.7;c.cd=0;}
   if(MISSION.dist&&!MISSION.hub){const M=MISSION.dist,R2=seeded(MISSION.id+'contact');for(let t=0;t<300;t++){const x=M.w+1+Math.floor(R2()*(M.W-M.w-3)),y=2+Math.floor(R2()*(M.h-4));
       if(!walkable(x,y)||MAP.bush[y*MAP.w+x])continue;G.civs.push({x:x+.5,y:y+.5,path:[],st:'stay',wait:999,f:PI/2,coat:'#1a1a1a',hat:true,tall:1.05,ph:0,contact:true,tipped:false,bark:null,cd:0});break;}}};
 const ST_updateCivs=updateCivs;updateCivs=function(dt){
@@ -65,7 +65,7 @@ const ST_drawCiv=drawCiv;drawCiv=function(ctx,c){if(c.look==null)c.look='civ'+(1
   const set=ART.actors&&ART.actors[c.look];if(!set||c.contact&&!ART.actors.civ2)return ST_drawCiv(ctx,c);
   const[px,py]=P(c.x,c.y);ctx.fillStyle='rgba(0,0,0,.35)';ell(ctx,px,py,9,4);ctx.fill();
   const mv=c.path&&c.path.length>0;if(mv)c.f=c.f||0;
-  drawActorSprite(ctx,c.contact?'civ2':c.look,mv?'walk':'idle',c.f||0,(c.ph||0)/(c.st==='flee'?9:6),px,py,null);
+  drawActorSprite(ctx,c.contact?'civ2':c.look,mv?'walk':'idle',c.f||0,(c.ph||0)/6,px,py,null);
   if(c.contact){ctx.fillStyle='#ffd24a';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText(c.met?'':'?',px,py-62);}
   if(c.snitching){ctx.fillStyle='#ff4a3a';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('!',px,py-64);}
   if(c.bark)label(ctx,c.bark.text,px,py-70,'#ffe9c0',11);};

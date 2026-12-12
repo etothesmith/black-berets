@@ -34,7 +34,7 @@ const UP_animTime=animTime;
 animTime=function(key,anim){
   if((anim==='walk'||anim==='run'||anim==='carry'||anim==='crawl')&&G&&!G.demo){
     const u=key[0]==='c'?G.squad[+key.slice(1)]:G.guards[+key.slice(1)];
-    if(u&&u.odo!=null){RS.anim[key]={n:anim,t:NOW};return u.odo/(2.6*(anim==='run'?1.7:anim==='carry'?.75:1));}}
+    if(u&&u.odo!=null){RS.anim[key]={n:anim,t:NOW};return u.odo/(anim==='run'?4.42:anim==='carry'?1.25:anim==='crawl'?1.1:1.7);}}
   return UP_animTime(key,anim);
 };
 /* crew members standing on top of each other step apart */

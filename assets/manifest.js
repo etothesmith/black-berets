@@ -52,6 +52,18 @@ window.SS_ASSET_MANIFEST = {
   /* ---------- PROPS (single images standing on a tile) ----------
      anchor: pixel in the image that sits on the tile's centre point on the ground. */
   props: {
+    hydrant:{ file:'props/hydrant.png', anchor:[8,33], scale:0.5 },
+    trashcan:{ file:'props/trashcan.png', anchor:[13,37], scale:0.5 },
+    newsbox:{ file:'props/newsbox.png', anchor:[14,49], scale:0.5 },
+    mailbox:{ file:'props/mailbox.png', anchor:[16,51], scale:0.5 },
+    bench:{ file:'props/bench.png', anchor:[42,76], scale:0.5 },
+    firedrum:{ file:'props/firedrum.png', anchor:[13,43], scale:0.5 },
+    pallets:{ file:'props/pallets.png', anchor:[36,63], scale:0.5 },
+    bags:{ file:'props/bags.png', anchor:[33,54], scale:0.5 },
+    tires:{ file:'props/tires.png', anchor:[15,41], scale:0.5 },
+    fruitcrate:{ file:'props/fruitcrate.png', anchor:[28,50], scale:0.5 },
+    bicycle:{ file:'props/bicycle.png', anchor:[37,66], scale:0.5 },
+    barricade:{ file:'props/barricade.png', anchor:[33,72], scale:0.5 },
     bush:     { file:'props/hedge.png',     anchor:[55,88],  scale:0.5 },   // 96x80, dark city hedge (hides crouched crew)
     palm:     { file:'props/palm.png',      anchor:[75,222], scale:0.5 },   // 128x256, Algiers palm tree
     car:      { file:'props/car.png',       anchor:[75,64],  scale:0.5 },   // 128x96, 1960s sedan, iso view, nose toward screen-right; flipped for the other axis

@@ -104,7 +104,7 @@ function updateCivs(dt){
     if(!alarm&&c.st==='hide'){c.st='walk';c.wait=rnd(2,5);}
     if(c.st==='hide')continue;
     if(c.st==='walk'&&!c.path.length){c.wait-=dt;if(c.wait<=0){c.path=civTarget(c);c.wait=rnd(3,8);}}
-    if(c.path.length){const q=c.path[0],dx=q.x-c.x,dy=q.y-c.y,d=Math.hypot(dx,dy),sp=(c.st==='flee'?2.4:.75)*dt;
+    if(c.path.length){const q=c.path[0],dx=q.x-c.x,dy=q.y-c.y,d=Math.hypot(dx,dy),sp=(c.st==='flee'?2.4:1.0)*dt;
       if(d<=sp){c.x=q.x;c.y=q.y;c.path.shift();if(!c.path.length&&c.st==='flee'){c.st='hide';}}
       else{c.x+=dx/d*sp;c.y+=dy/d*sp;c.f=Math.atan2(dy,dx);c.ph+=dt*8;}}
     if(!alarm&&!c.tipped)for(const s of G.squad){if(!active(s)||Math.hypot(s.x-c.x,s.y-c.y)>1.6)continue;c.tipped=true;c.path=[];c.wait=4;
