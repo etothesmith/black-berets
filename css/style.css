@@ -439,3 +439,50 @@ body.pad .hint-kb{display:none}
 #rtHud span{display:inline-block;background:rgba(10,12,18,.66);border-radius:6px;padding:5px 8px;margin-right:6px}#rtHud .hot{color:#ffd24a;box-shadow:0 0 0 1px #ffd24a}
 .standRow{margin:8px 0;font-size:13px}.standRow span{color:#b8c0c8;font-size:12px}
 @media (max-height:520px){#heat{top:70px;padding:2px 10px 4px}#heat .hs{font-size:15px}#rtHud{top:46px}}
+/* ---------- simple controller layout (phones / tablets) ---------- */
+#pc{display:none}
+body.padUI #pc{display:block;position:fixed;inset:0;z-index:40;pointer-events:none;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+body.padUI #top,body.padUI #bottom,body.padUI #mini,body.padUI #rtHud,body.padUI #heat,body.padUI #vpad{display:none!important}
+body.padUI.pcMap #mini{display:block!important;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;border:2px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(8,10,14,.9);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#pc button{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;border:0;outline:0;font:inherit;color:#f1e9da}
+#pcObj{position:absolute;left:max(10px,env(safe-area-inset-left));top:8px;max-width:38vw;pointer-events:auto;background:rgba(8,10,14,.55);border-radius:8px;padding:5px 9px;font-size:11px;line-height:1.25;color:#ffe9b0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid rgba(255,220,150,.18)}
+#pcObj b{font-weight:600}#pcHeat{color:#ffb24a;margin-left:6px;letter-spacing:1px;text-shadow:0 0 6px rgba(255,120,40,.8)}
+#pcMid{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:14px}
+#pcSel,#pcStart{width:46px;height:24px;border-radius:12px;background:rgba(20,22,28,.7);border:1px solid rgba(255,255,255,.22)!important;display:flex;align-items:center;justify-content:center;gap:3px;flex-direction:column}
+#pcSel i{display:block;width:16px;height:2px;background:#e8e0d0;border-radius:1px}
+#pcStart{flex-direction:row}#pcStart svg{width:15px;height:15px;fill:#e8e0d0}
+#pcCrew{position:absolute;right:max(10px,env(safe-area-inset-right));top:6px;display:flex;align-items:center;gap:4px;pointer-events:auto}
+#pcL,#pcR{width:30px;height:34px;border-radius:9px;background:rgba(20,22,28,.6);font-size:13px!important;border:1px solid rgba(255,255,255,.18)!important}
+#pcWho{display:flex;align-items:center;gap:6px;background:rgba(8,10,14,.6);border-radius:9px;padding:3px 8px 3px 3px;border:1px solid rgba(255,255,255,.15)}
+#pcImg{width:28px;height:28px;border-radius:6px;object-fit:cover;background:#222}
+#pcWho span{display:flex;flex-direction:column;line-height:1.1}#pcName{font-size:11px;letter-spacing:1px}#pcHp{font-style:normal;font-size:9px;color:#3cd46a;letter-spacing:1px}
+#pcZone{position:absolute;left:0;bottom:0;width:42vw;height:62vh;pointer-events:auto;touch-action:none}
+#pcBase{position:absolute;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.22);display:none}
+#pcBase.on{display:block}
+#pcKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(240,230,210,.35);border:2px solid rgba(255,255,255,.55);transform:translate(-50%,-50%)}
+#pcPad{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:14px;width:178px;height:178px}
+#pcPad .pb{position:absolute;width:58px;height:58px;border-radius:50%;background:rgba(18,20,26,.58);border:2px solid rgba(255,255,255,.25)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.35);transition:transform .06s,background .1s}
+#pcPad .pb .i{width:22px;height:22px;fill:#f1e9da}#pcPad .pb small{font-size:8px;letter-spacing:1px;margin-top:1px;opacity:.85}
+#pcPad .pb.down{transform:scale(.9);background:rgba(255,230,170,.3)}
+#pcPad .pb.lit{border-color:#ffd24a!important;background:rgba(255,200,80,.22)}
+#pcSk{left:60px;top:0}#pcCr{left:0;top:60px}#pcRn{right:0;top:60px}
+#pcAct{left:53px;bottom:0;width:72px!important;height:72px!important;border-color:rgba(255,255,255,.4)!important}
+#pcAct.ready{border-color:#7fe06b!important;box-shadow:0 0 14px rgba(127,224,107,.45)}
+#pcHint{position:absolute;right:0;bottom:178px;font-size:11px;font-weight:700;color:#7fe06b;background:rgba(8,10,14,.6);border-radius:6px;padding:3px 7px;white-space:nowrap;transition:opacity .15s;pointer-events:none}
+#pcGo{display:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:10px 26px;border-radius:22px;background:#2f8a46!important;font-weight:800!important;letter-spacing:2px;font-size:14px!important;pointer-events:auto}
+body.padUI.pcPlan #pcGo{display:block}
+body.padUI #toasts{top:40px!important;transform:scale(.85);transform-origin:top center}
+body.padUI #toasts *{font-size:12px}
+@media (max-height:430px){#pcPad{transform:scale(.86);transform-origin:bottom right}}
+@media (orientation:portrait){#pcPad{bottom:24px}#pcZone{height:45vh;width:55vw}#pcObj{max-width:50vw}}
+#pcMenu{display:none;position:absolute;left:50%;top:40px;transform:translateX(-50%);background:rgba(10,12,16,.92);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:6px;pointer-events:auto;
+  grid-template-columns:1fr 1fr;gap:6px;min-width:300px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#pcMenu.on{display:grid}
+#pcMenu button{background:rgba(255,255,255,.07);border-radius:8px;padding:10px 12px;font-size:13px!important;font-weight:600!important;text-align:left;border:1px solid rgba(255,255,255,.08)!important}
+#pcMenu button:active{background:rgba(255,230,170,.25)}
+body.padUI #toasts{left:50%!important;right:auto!important;width:min(72vw,560px)!important;transform:translateX(-50%) scale(.85)!important;transform-origin:top center;align-items:center}
+body.padUI #wx{bottom:auto!important;top:44px!important;right:auto!important;left:max(10px,env(safe-area-inset-left));transform:scale(.8);transform-origin:top left}
+@media (orientation:portrait){body.padUI #pcObj{max-width:calc(100vw - 200px)}body.padUI #pcMid{top:46px;left:max(10px,env(safe-area-inset-left));transform:none}body.padUI #wx{top:80px!important}
+  body.padUI #pcMenu{left:10px;transform:none;top:78px;min-width:0;width:calc(100vw - 20px)}}
