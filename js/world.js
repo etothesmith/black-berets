@@ -161,7 +161,7 @@ function bodyPos(b){return b.carriedBy>=0?G.squad[b.carriedBy]:b;}
 function setState(g,s){g.state=s;g.path=[];g.lookT=0;g.repath=0;if(s!=='alert')g.sweep=0;}
 /* search the hiding spots (hedges, cars, dumpsters) near the last known position first */
 function searchPoint(x,y,g){const cands=[];for(let ty=Math.floor(y-4);ty<=y+4;ty++)for(let tx=Math.floor(x-4);tx<=x+4;tx++){if(!walkable(tx,ty))continue;
-    let score=Math.random()*2;if(MAP.bush[ty*MAP.w+tx])score+=3;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=tileAt(tx+dx,ty+dy);if(t==='A'||t==='c')score+=1.5;}
+    let score=Math.random()*2;if(MAP.bush[ty*MAP.w+tx])score+=3;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=tileAt(tx+dx,ty+dy);if(t==='A'||t==='c')score+=2.5;}
     if(Math.hypot(tx+.5-g.x,ty+.5-g.y)<1.5)score-=3;cands.push({x:tx+.5,y:ty+.5,score});}
   cands.sort((a,b)=>b.score-a.score);return cands[0]||randomNear(x,y,3.5);}
 function bark(g,list){g.bark={text:pick(list),t:2.4};if(g.dog&&list===BARKS.dogAlert)sfx('bark',panOf(g.x,g.y));}

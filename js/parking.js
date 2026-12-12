@@ -31,3 +31,29 @@ function parkPlace(){if(typeof MISSION==='undefined'||!MISSION||MISSION.training
   PARKED=placed;}
 let PARKED=[];
 const PK_loadMap=loadMap;loadMap=function(rows){PK_loadMap(rows);try{parkPlace();}catch(e){console.warn('park',e);}};
+/* guards use cover in a gunfight: an alerted rifleman who can see you ducks behind the nearest car or crate,
+   pops up to fire (that's your window), and shots at him while he's down hit the car.
+   Flank him, get within 2.5 tiles, shoot from a roof, or use the knife. */
+function pkCoverSpot(g,c){let best=null,bd=1e9;const gx=Math.floor(g.x),gy=Math.floor(g.y);
+  for(let y=gy-3;y<=gy+3;y++)for(let x=gx-3;x<=gx+3;x++){if(!walkable(x,y))continue;const sx=x+.5,sy=y+.5;if(Math.hypot(sx-c.x,sy-c.y)<3.2)continue;
+    let near=false;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=tileAt(x+dx,y+dy);if(t&&TILE_INFO[t]&&TILE_INFO[t].low)near=true;}if(!near||!lowCoverBetween(c.x,c.y,sx,sy))continue;
+    const d=Math.hypot(sx-g.x,sy-g.y);if(d<bd){bd=d;best={x:sx,y:sy};}}return best;}
+const PK_upd=updateGuard;updateGuard=function(g,dt){PK_upd(g,dt);
+  if(g.dead||g.dog||g.fixed||g.water||g.civ||g.rail||g.tied||g.ko){g.inCover=false;return;}
+  g.coverCd=Math.max(0,(g.coverCd||0)-dt);
+  if(g.state!=='alert'||g.seen<0){if(g.inCover||g.coverSpot){g.coverLost=(g.coverLost||0)+dt;if(g.coverLost>2){g.inCover=false;g.coverSpot=null;}}return;}
+  g.coverLost=0;const c=G.squad[g.seen];if(!c||c.dead)return;
+  if(g.coverSpot&&!lowCoverBetween(c.x,c.y,g.coverSpot.x,g.coverSpot.y)){g.coverSpot=null;g.inCover=false;}
+  if(!g.coverSpot&&g.coverCd<=0){g.coverCd=3;g.coverSpot=pkCoverSpot(g,c);if(g.coverSpot){g.coverPath=findPath(g.x,g.y,g.coverSpot.x,g.coverSpot.y)||[];if(Math.random()<.5)bark(g,['Get behind the car!','Taking cover!','Down! Down!']);}}
+  if(g.coverSpot){const d=Math.hypot(g.coverSpot.x-g.x,g.coverSpot.y-g.y);
+    if(d>.18&&g.coverPath&&g.coverPath.length){g.path=g.coverPath;moveAlong(g,2.1*GT(g).speed,dt);g.coverPath=g.path;g.path=[];g.moving=true;g.inCover=false;}
+    else{g.inCover=true;g.coverPath=null;g.moving=false;turn(g,Math.atan2(c.y-g.y,c.x-g.x),8,dt);}}
+  g.exposed=g.inCover&&(g.atkT>0||(g.fireCd||0)<.45);};
+const PK_fire=tryFire;tryFire=function(g,c){const cd=g.fireCd;PK_fire(g,c);if(g.inCover&&g.fireCd>(cd||0))g.fireCd+=.8;};
+const PK_shoot=shoot;shoot=function(c,g){
+  if(g&&!g.dead&&g.inCover&&!g.exposed&&c.roof==null&&Math.hypot(g.x-c.x,g.y-c.y)>2.5&&lowCoverBetween(c.x,c.y,g.x,g.y)&&!shotProblem(c,g)){
+    c.ammo--;G.stats.shots++;c.facing=Math.atan2(g.y-c.y,g.x-c.x);c.path=[];c.action=null;c.atkT=.35;
+    RS.fx.push({type:'tracer',x1:c.x,y1:c.y,z1:crouched(c)?8:20,x2:g.x,y2:g.y,z2:8,t:.12,col:'rgba(200,240,255,.9)'});RS.flashes.push({x:c.x,y:c.y,z:16,t:.06});
+    sfx('rifle',panOf(c.x,c.y));makeNoise(c.x,c.y,10,'shot');G.skill=null;
+    toast(store.get('tip_gcover',false)?'Hit the car. Wait for him to pop up.':'He\'s down behind the car: the shot hit metal. Wait for him to pop up and fire, flank him, or shoot from a roof.','#ffcf6a');store.set('tip_gcover',true);return;}
+  PK_shoot(c,g);};

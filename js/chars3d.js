@@ -180,7 +180,7 @@ function c3apply(m,T,dt,snap){const k=snap?1:1-Math.exp(-dt*13);const j=m.j;
 /* ---------- wiring into the 3D view ---------- */
 function c3get(id,key){let m=C3.models.get(id);if(m&&m.key!==key){V3.scene.remove(m.root);m=null;}
   if(!m){m=c3build(key);V3.scene.add(m.root);C3.models.set(id,m);}m.seen=C3.frame;return m;}
-function c3animOf(u,isCmd){if(u.dead)return u.ko||u.tied?'ko':'dead';if(u.ko||u.tied)return'ko';if(isCmd&&u.swim)return'swim';let a=animOf(u,isCmd);
+function c3animOf(u,isCmd){if(u.dead)return u.ko||u.tied?'ko':'dead';if(u.ko||u.tied)return'ko';if(isCmd&&u.swim)return'swim';if(!isCmd&&u.inCover&&!u.exposed&&!u.moving)return'crouch';let a=animOf(u,isCmd);
   if(a==='attack'||a==='throw'||a==='work'||a==='reach')a=u.moving?'walk':'idle';return a;}
 function c3place(m,u,isCmd,dt,forced){const anim=forced||c3animOf(u,isCmd);const hidden=(isCmd&&V3.mode==='1st'&&u.id===G.sel)||(!isCmd&&(u.carriedBy>=0||u.stashed||u.sunk||u.vanish));
   m.root.visible=!hidden;if(hidden)return;const y0=(u.z||0)*K3+(anim==='dead'?.05:anim==='swim'?.12:0);m.root.position.set(u.x,y0,u.y);
