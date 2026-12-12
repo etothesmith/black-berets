@@ -28,14 +28,45 @@ const C3_DEF={
 /* ---------- geometry ---------- */
 const C3_G={};
 function c3col(hex){return new THREE.Color(hex).convertSRGBToLinear();}
-function c3part(list,geo,color,mx){const g=geo.index?geo.toNonIndexed():geo.clone();if(mx)g.applyMatrix4(mx);const n=g.attributes.position.count,c=c3col(color),arr=new Float32Array(n*3);
+function c3part(list,geo,color,mx){const g=geo.index?geo.toNonIndexed():geo.clone();g.userData.notex=!!C3.notex;if(mx)g.applyMatrix4(mx);const n=g.attributes.position.count,c=c3col(color),arr=new Float32Array(n*3);
   for(let i=0;i<n;i++){arr[i*3]=c.r;arr[i*3+1]=c.g;arr[i*3+2]=c.b;}g.setAttribute('color',new THREE.BufferAttribute(arr,3));list.push(g);}
-function c3merge(list){let n=0;for(const g of list)n+=g.attributes.position.count;const P=new Float32Array(n*3),N=new Float32Array(n*3),C=new Float32Array(n*3);let o=0;
+function c3merge(list){let n=0;for(const g of list)n+=g.attributes.position.count;const P=new Float32Array(n*3),N=new Float32Array(n*3),C=new Float32Array(n*3),hasUV=list.every(g=>g.attributes.uvP),U=hasUV?new Float32Array(n*2):null;let o=0;
+  if(hasUV){let q=0;for(const g of list){U.set(g.attributes.uvP.array,q*2);q+=g.attributes.position.count;}}
   for(const g of list){P.set(g.attributes.position.array,o*3);N.set(g.attributes.normal.array,o*3);C.set(g.attributes.color.array,o*3);o+=g.attributes.position.count;}
-  const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(P,3));m.setAttribute('normal',new THREE.BufferAttribute(N,3));m.setAttribute('color',new THREE.BufferAttribute(C,3));m.computeBoundingSphere();return m;}
+  const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(P,3));m.setAttribute('normal',new THREE.BufferAttribute(N,3));m.setAttribute('color',new THREE.BufferAttribute(C,3));if(U)m.setAttribute('uv',new THREE.BufferAttribute(U,2));m.computeBoundingSphere();return m;}
 const M4=(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(sx,sy,sz));
 const cap=(r,l)=>new THREE.CapsuleGeometry(r,l,4,12),sph=(r,w=14,h=10)=>new THREE.SphereGeometry(r,w,h),box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),cyl=(a,b,h,s=14)=>new THREE.CylinderGeometry(a,b,h,s);
 const lathe=(pts,s=14)=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),s);
+/* ---------- painting the 2D art onto the body ----------
+   front (S), side (E) and back (N) drawings of the character go side by side into one small atlas.
+   Every triangle takes the view it faces most and samples that drawing at its rest-pose position,
+   scaled so the figure's height matches. Where the drawing is empty the flat colour shows instead. */
+C3.art={};
+function c3view(key){const A=ART.actors[key];if(!A)return null;const an=A.idle||A.walk||Object.values(A)[0];if(!an||!an.img||!an.img.width)return null;return an;}
+function c3art(key,geos){const lk=key,an=c3view(lk);if(!an||!SETTINGS.chars3dArt)return null;
+  let rec=C3.art[lk];
+  if(!rec){const s=an.s,fw=s.frame[0],fh=s.frame[1],cv=document.createElement('canvas');cv.width=fw*3;cv.height=fh;const x=cv.getContext('2d',{willReadFrequently:true});
+    const rows=['S','E','N'].map(d=>{let r=s.dirs.indexOf(d);if(r<0&&d==='E')r=s.dirs.indexOf('W');return r;});if(rows.some(r=>r<0))return null;
+    const st=[];rows.forEach((r,i)=>{x.drawImage(an.img,0,r*fh,fw,fh,i*fw,0,fw,fh);const d=x.getImageData(i*fw,0,fw,fh).data;let top=fh,bot=0,sx=0,sn=0;
+      for(let yy=0;yy<fh;yy++)for(let xx=0;xx<fw;xx++)if(d[(yy*fw+xx)*4+3]>60){if(yy<top)top=yy;if(yy>bot)bot=yy;if(yy>fh*.35&&yy<fh*.8){sx+=xx;sn++;}}
+      st.push({top,bot,cx:sn?sx/sn:fw/2});});
+    // bleed colour 2px outward so edges don't sample the empty background
+    const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=2;rec=C3.art[lk]={t,st,fw,fh};}
+  let top=0;for(const g of geos){if(g.userData.notex)continue;const P=g.attributes.position.array;for(let i=1;i<P.length;i+=3)if(P[i]>top)top=P[i];}
+  const S=rec.st,k=S.map(v=>(v.bot-v.top)/top),W=rec.fw*3,H=rec.fh,a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+  for(const g of geos){const P=g.attributes.position.array,cnt=P.length/3,U=new Float32Array(cnt*2);
+    for(let t=0;t<cnt;t+=3){a.fromArray(P,t*3);b.fromArray(P,t*3+3);c.fromArray(P,t*3+6);n.subVectors(c,b).cross(a.clone().sub(b)).normalize();
+      const ax=Math.abs(n.x),az=Math.abs(n.z);const view=g.userData.notex?-1:az>=ax*.8?(n.z>=0?0:2):1;
+      for(let v=0;v<3;v++){const px=P[(t+v)*3],py=P[(t+v)*3+1],pz=P[(t+v)*3+2];if(view<0){U[(t+v)*2]=-1;U[(t+v)*2+1]=-1;continue;}
+        const st=S[view],kk=k[view],hx=view===0?px:view===2?-px:pz;const ux=view*rec.fw+st.cx+hx*kk,uy=st.bot-py*kk;
+        U[(t+v)*2]=ux/W;U[(t+v)*2+1]=1-uy/H;}}
+    g.setAttribute('uvP',new THREE.BufferAttribute(U,2));}
+  return rec;}
+function c3texMat(t){const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true,side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',
+    'vec4 tx=vUv.x<0.0?vec4(0.0):texture2D(map,vUv);diffuseColor.rgb=mix(vColor,tx.rgb,smoothstep(0.25,0.75,tx.a));');};
+  m.customProgramCacheKey=()=>'c3tex';return m;}
+if(SETTINGS.chars3dArt==null)SETTINGS.chars3dArt=true;
 function c3mat(){if(!C3.mat){C3.mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});}return C3.mat;}
 function c3shade(hex,k){const c=new THREE.Color(hex);c.multiplyScalar(k);return '#'+c.getHexString();}
 /* build one person: returns {root,j:{...joints}} ; all sizes for a 1.0-unit-tall adult */
@@ -105,12 +136,12 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,B=(D.build|
     if(s==='R'&&G.includes('case'))c3part(f,box(.09,.07,.025),'#4a3020',M4(0,-.2,0)),c3part(f,box(.03,.012,.008),'#2a1a10',M4(0,-.16,0));
     if(s==='R'&&G.includes('purse'))c3part(f,box(.07,.06,.03),'#6a3a20',M4(0,-.13,.03));
     if(s==='L'&&G.includes('grocery'))c3part(f,box(.09,.12,.07),'#b89a6a',M4(.01,-.15,.05)),c3part(f,sph(.025),'#4a8a2a',M4(.02,-.08,.05));
-    if(s==='R'&&key==='hawk')c3part(f,box(.008,.07,.016),'#b8bcc4',M4(0,-.2,.01)),c3part(f,box(.012,.03,.02),'#2a1a10',M4(0,-.16,.01)); // knife in hand
+    if(s==='R'&&key==='hawk'){C3.notex=1;c3part(f,box(.008,.07,.016),'#b8bcc4',M4(0,-.2,.01)),c3part(f,box(.012,.03,.02),'#2a1a10',M4(0,-.16,.01));C3.notex=0;} // knife in hand
     mesh(u,j['sh'+s]);mesh(f,j['el'+s]);}
   // rifle (guards): carried at port arms, shouldered when alert
-  if(G.includes('rifle')){const r=[];c3part(r,box(.018,.46,.02),'#26282a',M4(0,.04,0));c3part(r,box(.026,.13,.045),'#5a3a1e',M4(0,-.22,-.008));
+  if(G.includes('rifle')){C3.notex=1;const r=[];c3part(r,box(.018,.46,.02),'#26282a',M4(0,.04,0));c3part(r,box(.026,.13,.045),'#5a3a1e',M4(0,-.22,-.008));
     c3part(r,box(.024,.14,.03),'#5a3a1e',M4(0,.03,.006));c3part(r,box(.012,.05,.03),'#1e1e1e',M4(0,-.07,.02));
-    const rg=new THREE.Bone();rg.position.set(-.01,.14,.12);spine.add(rg);j.rifle=rg;mesh(r,rg);}
+    const rg=new THREE.Bone();rg.position.set(-.01,.14,.12);spine.add(rg);j.rifle=rg;mesh(r,rg);C3.notex=0;}
   // legs: tapered thigh + shin, cuff, rounded shoe
   for(const s of['L','R']){const t=[],n=[];c3part(t,cyl(.056*B,.045*B,.25,12),D.pants,M4(0,-.12,0));c3part(t,sph(.054*B,12,8),D.pants,M4(0,0,0));c3part(t,sph(.045*B,12,8),D.pants,M4(0,-.245,0));
     c3part(n,cyl(.044*B,.034*B,.22,12),D.pants,M4(0,-.11,0));c3part(n,cyl(.037*B,.037*B,.02,12),c3shade(D.pants,.8),M4(0,-.215,0));
@@ -120,11 +151,12 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,B=(D.build|
   root.updateMatrixWorld(true);const bones=[];hips.traverse(o=>{if(o.isBone)bones.push(o);});
   const geos=PARTS.map(([g,b])=>{g.applyMatrix4(b.matrixWorld);const n=g.attributes.position.count,bi=bones.indexOf(b),si=new Uint16Array(n*4),sw=new Float32Array(n*4);
     for(let i=0;i<n;i++){si[i*4]=bi;sw[i*4]=1;}g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));return g;});
+  const tex=c3art(key,geos);
   const geo=c3merge(geos);{let n=0;for(const g of geos)n+=g.attributes.position.count;const SI=new Uint16Array(n*4),SW=new Float32Array(n*4);let o=0;
     for(const g of geos){SI.set(g.attributes.skinIndex.array,o*4);SW.set(g.attributes.skinWeight.array,o*4);o+=g.attributes.position.count;}
     geo.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4));}
   geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.5,0),.9);
-  const body=new THREE.SkinnedMesh(geo,mat);root.add(body);body.bind(new THREE.Skeleton(bones));j.body=body;
+  const body=new THREE.SkinnedMesh(geo,tex?c3texMat(tex.t):mat);root.add(body);body.bind(new THREE.Skeleton(bones));j.body=body;
   // soft round shadow
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(.55,.55).rotateX(-PI/2),new THREE.MeshBasicMaterial({map:V3.shadowTex,transparent:true,depthWrite:false}));sh.position.y=.012;root.add(sh);j.shadow=sh;
   return{root,j,key,D,hipH,t:{}};}
