@@ -43,6 +43,6 @@ const P3_addBill=addBill;addBill=function(key,x,y,opts={}){
   if(!SETTINGS.chars3d||!P3_DEF[key])return P3_addBill(key,x,y,opts);p3mats();
   const k=Math.floor(hash(Math.floor(x),Math.floor(y),11)*997),G=p3geo(key,k),g=new THREE.Group();g.add(new THREE.Mesh(G.lit,P3.mat));if(G.glow)g.add(new THREE.Mesh(G.glow,P3.glow));
   const turn=key==='lamp'||key==='car'?Math.floor(hash(Math.floor(x),Math.floor(y),5)*4)*PI/2:hash(Math.floor(x),Math.floor(y),7)*TAU;
-  g.rotation.y=key==='car'?(k%2?0:PI/2):turn;g.position.set(x,opts.y||0,y);V3.world.add(g);
+  if(key==='car'){const tx=Math.floor(x),ty=Math.floor(y),rd=(a,b)=>{const q=tileAt(a,b);return q==='r'||q==='A';};const v=rd(tx,ty-1)||rd(tx,ty+1),hz=rd(tx-1,ty)||rd(tx+1,ty);g.rotation.y=v&&!hz?0:hz&&!v?PI/2:(k%2?0:PI/2);}else g.rotation.y=turn;g.position.set(x,opts.y||0,y);V3.world.add(g);
   if(!opts.noShadow&&key!=='lamp')addShadow(x,y,key==='car'?.9:key==='bench'||key==='barricade'||key==='pallets'?.6:.32);
   return{g,inner:g.children[0],solid:true};};
