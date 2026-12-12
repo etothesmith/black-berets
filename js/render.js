@@ -560,7 +560,7 @@ function render(dt){
     ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.moveTo(px,py-40);ctx.lineTo(px+16+Math.sin(NOW*5)*2,py-34);ctx.lineTo(px,py-28);ctx.fill();ctx.strokeStyle='rgba(255,210,60,.6)';ell(ctx,px,py,20,10);ctx.stroke();}}
   // squad rings, paths, plan orders
   const s=sel(),playing=UI.mode==='play';
-  for(const c of G.squad){if(c.dead)continue;const[px,py]=P(c.x,c.y),on=s===c,col=SQUAD_DEFS[c.key].color;
+  for(const c of G.squad){if(c.dead)continue;const[px,py]=P(c.x,c.y,c.z||0),on=s===c,col=SQUAD_DEFS[c.key].color;
     ctx.strokeStyle=on?col:col+'55';ctx.lineWidth=on?2.2:1.2;ell(ctx,px,py,13+(on?Math.sin(NOW*5):0),6.5);ctx.stroke();}
   if(playing)for(const c of G.squad){if(c.dead||!c.path.length)continue;if(c!==s&&!G.plan.on)continue;drawDangerPath(c,c.path,SQUAD_DEFS[c.key].color+'cc',crouched(c));}
   if(G.plan.on)for(const id in G.plan.orders){const c=G.squad[id],o=G.plan.orders[id],t=orderTarget(o,c),col=SQUAD_DEFS[c.key].color;
@@ -574,7 +574,7 @@ function render(dt){
   const objs=[];
   for(const o of STATIC)if(inView(v,o.x,o.y))objs.push(o);
   for(const g of G.guards){if(g.carriedBy>=0||g.stashed||!inView(v,g.x,g.y))continue;objs.push({k:g.x+g.y+(g.dead&&!g.fixed?-.4:0)+(g.fixed?1.06:0),d:c=>drawActor(c,g,false)});}
-  for(const cm of G.squad)objs.push({k:cm.x+cm.y+(cm.dead?-.4:0),d:c=>drawActor(c,cm,true)});
+  for(const cm of G.squad)objs.push({k:cm.x+cm.y+(cm.dead?-.4:0)+(cm.sortK||0),d:c=>drawActor(c,cm,true)});
   for(const ch of G.charges)objs.push({k:ch.x+ch.y-.2,d:c=>{const[px,py]=P(ch.x,ch.y);c.fillStyle='#3a2a1a';c.fillRect(px-5,py-6,10,6);c.fillStyle=ch.blink>.08?'#ff3b2f':'#5a1712';c.fillRect(px-1.5,py-8,3,2);}});
   for(const n of G.noises)objs.push({k:n.x+n.y-.2,d:c=>{const[px,py]=P(n.x,n.y);c.fillStyle='#222';c.fillRect(px-3,py-4,6,4);}});
   for(const it of G.items)if(!it.taken)objs.push({k:it.x+it.y-.2,d:c=>{const[px,py]=P(it.x,it.y);c.fillStyle='#5a3a1e';rr(c,px-7,py-9,14,9,2);c.fill();c.fillStyle='#8a5a2e';c.fillRect(px-7,py-9,14,3);c.fillStyle='#d9b23a';c.fillRect(px-1,py-7,2,2);}});
@@ -589,7 +589,7 @@ function render(dt){
   for(const f of RS.fx)if(f.type==='tracer'){const a=P(f.x1,f.y1,f.z1),b=P(f.x2,f.y2,f.z2);ctx.strokeStyle=f.col||'rgba(255,230,140,.9)';ctx.lineWidth=1.4;ln(ctx,a[0],a[1],b[0],b[1]);}
   drawDarkness();applyWorld(ctx);drawGlow();
   // overlays
-  for(const cm of G.squad){if(cm.dead)continue;if(occluded(cm.x,cm.y)){ctx.globalAlpha=.45;drawActor(ctx,cm,true,{sil:SQUAD_DEFS[cm.key].color});ctx.globalAlpha=1;}}
+  for(const cm of G.squad){if(cm.dead)continue;if(occluded(cm.x,cm.y)&&!(typeof bldNoSil==='function'&&bldNoSil(cm))){ctx.globalAlpha=.45;drawActor(ctx,cm,true,{sil:SQUAD_DEFS[cm.key].color});ctx.globalAlpha=1;}}
   ctx.textAlign='center';
   for(const g of G.guards){if(!g.dead||!g.ko||g.vip||g.stashed||g.carriedBy>=0||!inView(v,g.x,g.y))continue;const[px,py]=P(g.x,g.y,22);
     if(g.tied){label(ctx,'TIED',px,py,'#c9d3dd',10);continue;}

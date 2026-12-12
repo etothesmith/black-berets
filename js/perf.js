@@ -42,9 +42,9 @@ drawDarkness=function(){
   d.globalCompositeOperation='destination-out';const z=cam.zoom,s=DPR*k;
   d.setTransform(s*z,0,0,s*z,s*(VW/2-cam.x*z),s*(VH/2-cam.y*z));
   d.drawImage(LIGHT_CV,-FOX,-FOY,LIGHT_CV.width/LK,LIGHT_CV.height/LK);
-  const dyn=[];if(RS.crashPos)dyn.push({x:RS.crashPos.x+1,y:RS.crashPos.y,r:3,a:.8});for(const c of G.squad)if(!c.dead)dyn.push({x:c.x,y:c.y,r:1.4,a:.5});
+  const dyn=[];if(RS.crashPos)dyn.push({x:RS.crashPos.x+1,y:RS.crashPos.y,r:3,a:.8});for(const c of G.squad)if(!c.dead)dyn.push({x:c.x,y:c.y,z:c.z||0,r:c.z>20?1.9:1.4,a:c.z>20?.7:.5});
   for(const f of RS.flashes)dyn.push({x:f.x,y:f.y,r:f.big?9:2.5,a:Math.min(1,f.t*(f.big?2:8))});for(const n of G.noises)dyn.push({x:n.x,y:n.y,r:.8,a:.4});
-  for(const L of dyn){const[x,y]=P(L.x,L.y);const r=L.r*45;d.save();d.translate(x,y);d.scale(1,.5);
+  for(const L of dyn){const[x,y]=P(L.x,L.y,L.z||0);const r=L.r*45;d.save();d.translate(x,y);d.scale(1,.5);
     const gr=d.createRadialGradient(0,0,0,0,0,r);gr.addColorStop(0,`rgba(0,0,0,${L.a})`);gr.addColorStop(.55,`rgba(0,0,0,${L.a*.6})`);gr.addColorStop(1,'rgba(0,0,0,0)');
     d.fillStyle=gr;d.beginPath();d.arc(0,0,r,0,TAU);d.fill();d.restore();}
   for(const g of G.guards){if(g.dead)continue;ensureRays(g);
