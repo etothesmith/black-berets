@@ -309,7 +309,7 @@ function showTitle(){
 function showMissions(){
   UI.mode='menu';const pr=progress();
   screen(`<div class="panel"><h2>CAMPAIGN</h2><p>New to the crew? Start with training. It teaches everything in about ten minutes.</p>
-    ${MISSIONS.map((m,i)=>{const p=pr[m.id]||{},max=m.training?1:3;return`<button class="mcard" data-i="${i}"><div class="no">${m.no}</div><div><b>${m.name}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''}</div></button>`;}).join('')}
+    ${MISSIONS.map((m,i)=>{if(m.hub)return'';const p=pr[m.id]||{},max=m.training?1:3;return`<button class="mcard" data-i="${i}"><div class="no">${m.no}</div><div><b>${m.name}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''}</div></button>`;}).join('')}
     <div class="row"><button class="btn" id="mBack">Back</button></div></div>`);
   OV.querySelectorAll('.mcard').forEach(b=>b.onclick=()=>{ac();sfx('ui');showBriefing(+b.dataset.i);});btn('mBack',showTitle);
 }
@@ -379,7 +379,7 @@ function endMission(win){
       <div class="row" style="margin:0"><button class="btn wide" id="eA">Restart</button><button class="btn wide" id="eM">Campaign</button></div></div></div>`);
     const sc=SCENES[MISSION.id]||{},mi=G.mi;
     btn('eN',()=>{if(sc&&sc.outro)showScene(sc.outro,{title:'AFTER THE MISSION',after:()=>showBriefing(mi+1)});else showBriefing(mi+1);});
-    btn('eS',()=>showScene(sc.outro,{title:'AFTER THE MISSION',after:mi===MISSIONS.length-1?showEpilogue:showMissions}));btn('eW',()=>{G.over=false;G.failT=0;if(!rewind(5)){toast('Nothing to rewind.');return;}UI.mode='play';OV.className='hidden';setHUD(true);onRestored();startAmbience();});
+    btn('eS',()=>showScene(sc.outro,{title:'AFTER THE MISSION',after:mi===MISSIONS.filter(m=>!m.hub).length-1?showEpilogue:showMissions}));btn('eW',()=>{G.over=false;G.failT=0;if(!rewind(5)){toast('Nothing to rewind.');return;}UI.mode='play';OV.className='hidden';setHUD(true);onRestored();startAmbience();});
     btn('eC',()=>{restore(RS.cp);G.over=false;UI.mode='play';OV.className='hidden';setHUD(true);onRestored();startAmbience();});
     btn('eL',()=>{if(quickLoad()){G.over=false;UI.mode='play';OV.className='hidden';setHUD(true);onRestored();startAmbience();}});
     btn('eA',()=>deploy(G.mi));btn('eM',()=>{menuBackdrop();showMissions();});
@@ -458,7 +458,7 @@ function drawWorldMap(cn){
     c.fillText('UNITED STATES',.36*w,.48*h);c.fillText('ATLANTIC OCEAN',.75*w,.72*h);c.fillText('AFRICA',.9*w,.7*h);
     c.font=`bold ${w*.016}px Impact,'Arial Black',sans-serif`;c.fillStyle='rgba(230,190,130,.55)';
     for(const[t,x,y]of[['OAKLAND',.07,.22],['LOS ANGELES',.17,.44],['CHICAGO',.44,.21],['NEW YORK',.66,.24],['ALGIERS',.92,.43]])c.fillText(t,x*w,y*h);}
-  c.setLineDash([6,6]);c.strokeStyle='rgba(127,224,107,.75)';c.lineWidth=2.5;c.beginPath();MISSIONS.forEach((m,i)=>{const[x,y]=m.mapPos;i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});c.stroke();c.setLineDash([]);
+  c.setLineDash([6,6]);c.strokeStyle='rgba(127,224,107,.75)';c.lineWidth=2.5;c.beginPath();MISSIONS.forEach((m,i)=>{if(m.hub)return;const[x,y]=m.mapPos;i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});c.stroke();c.setLineDash([]);
 }
 function showMissions(){
   if(wantsRecap()){UI.recapped=true;showRecap(showMissions);return;}UI.recapped=true;
@@ -467,9 +467,9 @@ function showMissions(){
   const unlocked=i=>i===0||i<=1||!!(pr[MISSIONS[i-1].id]);
   screen(`<div class="panel"><h2>CAMPAIGN</h2>
     <p style="margin-top:-4px">Tap a mission. Training first if you're new. Each mission unlocks the next.</p>
-    ${dailyCardHtml()}<div class="map"><canvas width="800" height="600"></canvas>${MISSIONS.map((m,i)=>{const p=pr[m.id]||{};const st=unlocked(i)?(p.stars?'done':''):'locked';
+    ${dailyCardHtml()}<div class="map"><canvas width="800" height="600"></canvas>${MISSIONS.map((m,i)=>{if(m.hub)return'';const p=pr[m.id]||{};const st=unlocked(i)?(p.stars?'done':''):'locked';
       return`<button class="pin ${st}" data-i="${i}" style="left:${m.mapPos[0]*100}%;top:${m.mapPos[1]*100}%">${m.no}<span>${m.name} ${p.stars?'★'.repeat(p.stars):''}</span></button>`;}).join('')}</div>
-    ${MISSIONS.map((m,i)=>{const p=pr[m.id]||{},max=m.training?1:3,ok=unlocked(i);const hdr=(i===0||MISSIONS[i-1].arc!==m.arc)?`<h3>${m.arc==='II'?'PART II · ALL POWER TO THE PEOPLE':'PART I · THE BREAKFAST WAR'}</h3>`:'';return hdr+`<button class="mcard" data-i="${i}" ${ok?'':'style="opacity:.5"'}><div class="no">${m.no}</div><div><b>${m.name}${ok?'':' 🔒'}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''} ${(m.items||[]).some(it=>it.kind==='intel')?`<span>· intel ${(m.items||[]).filter(it=>it.kind==='intel'&&store.get('dossier',{})[it.id]).length}/${(m.items||[]).filter(it=>it.kind==='intel').length}</span>`:''}</div></button>`;}).join('')}
+    ${MISSIONS.map((m,i)=>{if(m.hub)return'';const p=pr[m.id]||{},max=m.training?1:3,ok=unlocked(i);const hdr=(i===0||MISSIONS[i-1].arc!==m.arc)?`<h3>${m.arc==='II'?'PART II · ALL POWER TO THE PEOPLE':'PART I · THE BREAKFAST WAR'}</h3>`:'';return hdr+`<button class="mcard" data-i="${i}" ${ok?'':'style="opacity:.5"'}><div class="no">${m.no}</div><div><b>${m.name}${ok?'':' 🔒'}</b><span>${m.sub}</span><br>${starStr(p.stars||0,max)} ${p.best?`<span>· best ${fmtT(p.best)}</span>`:''} ${(m.items||[]).some(it=>it.kind==='intel')?`<span>· intel ${(m.items||[]).filter(it=>it.kind==='intel'&&store.get('dossier',{})[it.id]).length}/${(m.items||[]).filter(it=>it.kind==='intel').length}</span>`:''}</div></button>`;}).join('')}
     <div class="row"><button class="btn" id="mBack">Back</button><button class="btn" id="mCrew">Crew &amp; Skills (${meritFree()} merit)</button><button class="btn" id="mDos">Dossier</button><button class="btn" id="mLb">Leaderboard</button></div></div>`);
   drawWorldMap(OV.querySelector('.map canvas'));
   OV.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ac();const i=+b.dataset.i;if(!unlocked(i)){toast('Finish the previous mission first.');return;}sfx('ui');showBriefing(i);});

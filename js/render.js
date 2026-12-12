@@ -433,7 +433,7 @@ function drawSwimmer(c,u,def,L,sil){
 }
 function drawActor(c,u,isCmd,extra){
   if(!isCmd&&u.rail){const[px,py]=P(u.x,u.y,0);const[ux,uy]=screenDirVec(u.facing);drawTrain(c,u,px,py,ux,uy);return;}
-  let lookKey=isCmd?u.key:(u.type==='officer'||u.type==='general'?u.type:u.dog?'dog':u.civ?'scientist':'guard');
+  let lookKey=isCmd?u.key:(u.type==='police'?(ART.actors.police?'police':'guard'):u.type==='officer'||u.type==='general'?u.type:u.dog?'dog':u.civ?'scientist':'guard');
   if(isCmd&&u.key==='veil'&&u.disguised)lookKey='veil_uniform';
   const def=isCmd?SQUAD_DEFS[u.key]:null,L=LOOK[lookKey]||LOOK.guard,sil=extra&&extra.sil;
   const anim=isCmd&&u.swim&&!u.dead?'swim':animOf(u,isCmd),key=(isCmd?'c':'g')+(isCmd?u.id:u.idn),t=animTime(key,anim);
@@ -577,7 +577,7 @@ function render(dt){
   for(const cm of G.squad)objs.push({k:cm.x+cm.y+(cm.dead?-.4:0)+(cm.sortK||0),d:c=>drawActor(c,cm,true)});
   for(const ch of G.charges)objs.push({k:ch.x+ch.y-.2,d:c=>{const[px,py]=P(ch.x,ch.y);c.fillStyle='#3a2a1a';c.fillRect(px-5,py-6,10,6);c.fillStyle=ch.blink>.08?'#ff3b2f':'#5a1712';c.fillRect(px-1.5,py-8,3,2);}});
   for(const n of G.noises)objs.push({k:n.x+n.y-.2,d:c=>{const[px,py]=P(n.x,n.y);c.fillStyle='#222';c.fillRect(px-3,py-4,6,4);}});
-  for(const it of G.items)if(!it.taken)objs.push({k:it.x+it.y-.2,d:c=>{const[px,py]=P(it.x,it.y);c.fillStyle='#5a3a1e';rr(c,px-7,py-9,14,9,2);c.fill();c.fillStyle='#8a5a2e';c.fillRect(px-7,py-9,14,3);c.fillStyle='#d9b23a';c.fillRect(px-1,py-7,2,2);}});
+  for(const it of G.items)if(!it.taken)objs.push({k:it.x+it.y-.2,d:c=>{if(it.poi&&typeof drawPoi==='function'){drawPoi(c,it);return;}const[px,py]=P(it.x,it.y);c.fillStyle='#5a3a1e';rr(c,px-7,py-9,14,9,2);c.fill();c.fillStyle='#8a5a2e';c.fillRect(px-7,py-9,14,3);c.fillStyle='#d9b23a';c.fillRect(px-1,py-7,2,2);}});
   for(const t of G.throws){const x=t.sx+(t.tx-t.sx)*t.t,y=t.sy+(t.ty-t.sy)*t.t,z=Math.sin(t.t*PI)*50+14;objs.push({k:x+y,d:c=>{const[px,py]=P(x,y,z);c.fillStyle=t.kind==='smoke'?'#7a8a6a':'#ddd';c.fillRect(px-2,py-2,4,4);}});}
   if(RS.crashPos){const cp=RS.crashPos;objs.push({k:cp.x+cp.y,d:c=>{const[px,py]=P(cp.x,cp.y);const[ux,uy]=screenDirVec(PI);drawTrain(c,null,px,py,ux,uy);}});}
   if(typeof immObjs==='function')immObjs(objs,v);

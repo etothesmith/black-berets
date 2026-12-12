@@ -216,7 +216,7 @@ function buildFX3(){const W=V3.world,M=V3.mood;
 }
 
 /* ---------- actors ---------- */
-function lookKeyOf(u,isCmd){if(isCmd)return u.key==='veil'&&u.disguised?'veil_uniform':u.key;return u.type==='officer'||u.type==='general'?u.type:u.dog?'dog':u.civ?'scientist':'guard';}
+function lookKeyOf(u,isCmd){if(isCmd)return u.key==='veil'&&u.disguised?'veil_uniform':u.key;return u.type==='police'?(ART.actors.police?'police':'guard'):u.type==='officer'||u.type==='general'?u.type:u.dog?'dog':u.civ?'scientist':'guard';}
 function actorRec(u,isCmd){const id=(isCmd?'c':'g')+(isCmd?u.id:u.idn);let a=V3.actors.get(id);
   if(!a){const g=new THREE.Group(),mat=new THREE.MeshLambertMaterial({transparent:true,alphaTest:.45,side:THREE.DoubleSide});
     const inner=new THREE.Mesh(V3.unitPlane,mat);g.add(inner);const sh=new THREE.Mesh(new THREE.PlaneGeometry(.7,.45).rotateX(-PI/2),new THREE.MeshBasicMaterial({map:V3.shadowTex,transparent:true,depthWrite:false}));

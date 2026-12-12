@@ -35,6 +35,7 @@ function drawMinimap(){
   // camera view
   const corners=[[0,0],[VW,0],[VW,VH],[0,VH]].map(([sx,sy])=>toGrid(sx,sy));
   c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=.35;c.beginPath();corners.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.stroke();
+  if(typeof miniExtra==='function')miniExtra(c,dot,k);
   c.restore();
 }
 function miniTap(e){if(!G||!MAP)return;e.stopPropagation();const r=MINI.cv.getBoundingClientRect(),S=MINI.S,W=MAP.w,H=MAP.h,k=S/(W+H),oy=(S*.62-(W+H)*k*.5)/2;

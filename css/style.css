@@ -428,3 +428,14 @@ body.vpadOn #mini{display:none!important}
 @media (max-height:430px){#vpBtns{grid-template-columns:48px 48px 70px;grid-template-rows:48px 48px;gap:6px}#vpBtns button{width:48px;height:48px;font-size:10px}#vpBtns #vpAct{width:70px;height:70px;font-size:13px}#vpZone{height:min(52vh,300px)}}
 #bView{font:bold 12px/1 Impact,"Arial Black",sans-serif;letter-spacing:.04em}
 body.pad .hint-kb{display:none}
+
+/* heat / routines / standing */
+#heat{position:fixed;top:86px;left:12px;z-index:30;text-align:left;pointer-events:none;display:none;
+  background:rgba(10,8,14,.72);border:1px solid rgba(255,120,80,.45);border-radius:10px;padding:4px 14px 6px;min-width:170px}
+#heat .hs{font-size:20px;letter-spacing:3px;color:#ffb24a;text-shadow:0 0 8px rgba(255,120,40,.7)}#heat .hs span{color:rgba(255,255,255,.18);text-shadow:none}
+#heat .hl{font:700 10px/1.2 system-ui,sans-serif;letter-spacing:1.5px;color:#ffd9c0}#heat .hl b{color:#ff4a3a}
+#heat .hb{height:3px;background:rgba(255,255,255,.12);border-radius:2px;margin-top:4px;overflow:hidden}#heat .hb i{display:block;height:100%;background:#8fd2ff}
+#rtHud{position:fixed;top:58px;left:12px;z-index:29;pointer-events:none;display:none;font:700 10px/1 system-ui,sans-serif;letter-spacing:1px;color:#d8dde4}
+#rtHud span{display:inline-block;background:rgba(10,12,18,.66);border-radius:6px;padding:5px 8px;margin-right:6px}#rtHud .hot{color:#ffd24a;box-shadow:0 0 0 1px #ffd24a}
+.standRow{margin:8px 0;font-size:13px}.standRow span{color:#b8c0c8;font-size:12px}
+@media (max-height:520px){#heat{top:70px;padding:2px 10px 4px}#heat .hs{font-size:15px}#rtHud{top:46px}}

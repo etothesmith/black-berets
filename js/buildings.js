@@ -20,7 +20,7 @@ function findBuildings(){
     if((MISSION.objectives||[]).some(o=>o.x>=x0-.5&&o.x<=x1+1.5&&o.y>=y0-.5&&o.y<=y1+1.5))continue;
     cand.push({t,x0,y0,x1,y1,n});}
   cand.sort((a,b)=>b.n-a.n);
-  for(const c of cand.slice(0,10)){
+  for(const c of cand.slice(0,16)){
     const sides=[];const out=(x,y)=>inMap(x,y)&&MAP.move[y*W+x]===0&&MAP.t[y][x]!=='~';
     for(let x=c.x0+1;x<c.x1;x++){sides.push({x,y:c.y1,dx:0,dy:1});sides.push({x,y:c.y0,dx:0,dy:-1});}
     for(let y=c.y0+1;y<c.y1;y++){sides.push({x:c.x1,y,dx:1,dy:0});sides.push({x:c.x0,y,dx:-1,dy:0});}

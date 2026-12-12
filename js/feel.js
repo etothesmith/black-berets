@@ -22,7 +22,7 @@ function kick(surf,x,y,big){const n=big?4:2;
     else if(big)RS.parts.push({x,y,z:1,vx:Math.cos(a)*s*.5,vy:Math.sin(a)*s*.5,vz:6+Math.random()*6,life:.55,max:.55,col:surf==='grit'?'#b8a07a':'#8a8580',size:3,grav:.15,smoke:true,soft:true});}}
 /* which frame of the cycle an actor is on, exactly as the renderer picks it */
 function cycleFrame(u,isCmd){const anim=isCmd&&u.swim?'swim':animOf(u,isCmd);if(anim!=='walk'&&anim!=='run'&&anim!=='crawl'&&anim!=='carry')return null;
-  const lk=isCmd?(u.key==='veil'&&u.disguised?'veil_uniform':u.key):u.type==='officer'||u.type==='general'?u.type:u.dog?null:u.civ?'scientist':'guard';
+  const lk=isCmd?(u.key==='veil'&&u.disguised?'veil_uniform':u.key):u.type==='police'?(ART.actors.police?'police':'guard'):u.type==='officer'||u.type==='general'?u.type:u.dog?null:u.civ?'scientist':'guard';
   const set=lk&&ART.actors[lk];const A=set&&(set[anim]||set.walk);const key=(isCmd?'c':'g')+(isCmd?u.id:u.idn);const t=animTime(key,anim);
   if(!A)return{fr:Math.floor(t*9/PI),n:2,anim};const s=A.s,fpsK=(A===set.walk&&anim==='run')?1.7:(A===set.walk&&anim==='carry')?.75:1;
   return{fr:Math.floor(t*s.fps*fpsK)%s.frames,n:s.frames,anim};}

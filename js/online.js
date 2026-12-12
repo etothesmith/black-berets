@@ -59,7 +59,7 @@ async function showBoard(back){
     try{const ref=ONLINE.db.doc('scores/'+ONLINE.me);const s=await ref.get();if(s.exists){const d=JSON.parse(JSON.stringify(s.data()));d.callsign=v||d.callsign;await ref.set(d);}}catch(e){}
     toast('Callsign saved.');showBoard(back);});
   if(!rows.length){body.innerHTML='<p>No scores yet. Be the first on the board.</p>';return;}
-  const per=MISSIONS.map(m=>{let top=null;rows.forEach(r=>{const b=(r.best||{})[m.id];if(b&&(!top||b.score>top.b.score))top={r,b};});return {m,top};});
+  const per=MISSIONS.filter(m=>!m.hub).map(m=>{let top=null;rows.forEach(r=>{const b=(r.best||{})[m.id];if(b&&(!top||b.score>top.b.score))top={r,b};});return {m,top};});
   body.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map((r,i)=>`<tr style="${r.id===ONLINE.me?'color:#ffcf6a;font-weight:bold':''}"><td style="padding:4px 6px">${i+1}</td><td>${escTxt(r.callsign||'Recruit')}</td><td style="text-align:right">${Object.keys(r.best||{}).length} missions</td><td style="text-align:right;padding-right:6px">${(r.total||0).toLocaleString()}</td></tr>`).join('')}</table>
     <h3 style="margin-top:16px">Best per mission</h3><div style="font-size:13px;color:#c6d3df">${per.map(({m,top})=>`<div>${m.no} · ${escTxt(m.name)}: ${top?`<b>${escTxt(top.r.callsign||'Recruit')}</b> ${top.b.score.toLocaleString()} (${'★'.repeat(top.b.stars||0)}, ${fmtT(top.b.time)})`:'<i>open</i>'}</div>`).join('')}</div>`;
 }

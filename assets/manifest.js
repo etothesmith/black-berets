@@ -40,6 +40,10 @@ window.SS_ASSET_MANIFEST = {
     veil_uniform:{ anims:{ idle:{file:'actors/veil_uniform_idle.png',frames:1,fps:1}, walk:{file:'actors/veil_uniform_walk.png',frames:6,fps:10} } },
     wren:{ anims:{ idle:{file:'actors/wren_idle.png',frames:1,fps:1}, walk:{file:'actors/wren_walk.png',frames:6,fps:10}, run:{file:'actors/wren_run.png',frames:6,fps:11}, crawl:{file:'actors/wren_crawl.png',frames:6,fps:8}, throw:{file:'actors/wren_throw.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},work:{file:'actors/wren_work.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]},reach:{file:'actors/wren_reach.png',frames:1,fps:1,frame:[192,192],anchor:[96,186]} } },
     guard:{ anims:{ idle:{file:'actors/guard_idle.png',frames:1,fps:1}, walk:{file:'actors/guard_walk.png',frames:6,fps:10}, run:{file:'actors/guard_run.png',frames:6,fps:11} } },
+    police:{ anims:{ idle:{file:'actors/police_idle.png',frames:1,fps:1}, walk:{file:'actors/police_walk.png',frames:6,fps:10}, run:{file:'actors/police_run.png',frames:6,fps:11} } },
+    civ1:{ anims:{ idle:{file:'actors/civ1_idle.png',frames:1,fps:1}, walk:{file:'actors/civ1_walk.png',frames:6,fps:9} } },
+    civ2:{ anims:{ idle:{file:'actors/civ2_idle.png',frames:1,fps:1}, walk:{file:'actors/civ2_walk.png',frames:6,fps:9} } },
+    civ3:{ anims:{ idle:{file:'actors/civ3_idle.png',frames:1,fps:1}, walk:{file:'actors/civ3_walk.png',frames:6,fps:9} } },
     officer:{ anims:{ idle:{file:'actors/officer_idle.png',frames:1,fps:1}, walk:{file:'actors/officer_walk.png',frames:6,fps:10}, run:{file:'actors/officer_run.png',frames:6,fps:11} } },
     general:{ anims:{ idle:{file:'actors/general_idle.png',frames:1,fps:1}, walk:{file:'actors/general_walk.png',frames:6,fps:10} } },
     scientist:{ anims:{ idle:{file:'actors/scientist_idle.png',frames:1,fps:1}, walk:{file:'actors/scientist_walk.png',frames:6,fps:10} } }
