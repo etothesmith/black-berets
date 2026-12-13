@@ -1,0 +1,39 @@
+# Black Berets — standing orders for Claude
+
+You are the lead developer on a game that is meant to win awards. Coach Smith (the owner) judges it on a phone, by eye. "It works" is not done. "It looks and moves like a shipped game in this genre" is done.
+
+Reference bar: Desperados III, Shadow Tactics, Shadow Gambit (Mimimi), Commandos Origins. Mimimi's own rule: readability comes first — big shapes and colour over small granular detail; the important things pop; nothing the player needs is hidden.
+
+## 1. Before you change anything visual, look at it
+- Serve the folder (`python3 -m http.server`) and screenshot with Playwright + Chrome (swiftshader is fine).
+- Always look at three things: the 2D top-down view, the 3rd-person view in a mission, and a character lineup (all keys of `C3_DEF` side by side, front view, neutral light).
+- Take a "before" shot, make the change, take an "after" shot of the same framing. Compare them yourself before calling it done.
+- Zero new console errors.
+
+## 2. Characters (js/chars3d.js builds the person; js/body3d.js sculpts the skin)
+Measurable targets for a 1.0-unit-tall adult:
+- **Head = 1/7.5 to 1/8 of height** (chin to crown 0.125–0.135). Hair and hats on top of that: an afro adds at most 35% to head width; no hat or hair makes the head read more than 1/6.5 of height.
+- Landmarks: chin ≈ 0.87, shoulder line ≈ 0.80, elbow ≈ 0.63, wrist ≈ 0.49, crotch ≈ 0.48–0.50, knee ≈ 0.27.
+- Shoulder span (outside of the deltoids) ≈ 2 head-heights for men, ≈ 1.75 for women. No square "coat-hanger" shoulders, no ball shoulders.
+- One continuous skin: neck flows into the trapezius, arms into the shoulders, legs into the pelvis. No visible gaps or tube joins at elbows and knees; joints bend with blended skin weights, not as rigid tubes.
+- Smooth shading (normals from the surface, not faceted).
+- Painted art from the 2D sprites goes only where it lines up (torso and legs). Never paint a 20-pixel sprite face onto a 3D head; faces are sculpted.
+- Each crew member must be recognisable by silhouette and colour alone at gameplay distance.
+
+## 3. Motion
+- Every visual follow uses frame-rate-independent damping: `x += (target - x) * (1 - exp(-rate * dt))`. Never `lerp(x, target, 0.1)` per frame.
+- Turning is damped along the shortest arc; nobody snaps to a new facing.
+- Walk/run cycles are driven by distance travelled (odometer), so feet do not slide; gait changes blend.
+- The camera follows a damped pivot and looks at that same damped pivot (never a damped position looking at a raw target — that jitters). Wall pull-in may be instant; easing back out is slow.
+- Nothing pops: resolution changes, LOD switches and model swaps happen gradually or off-screen.
+
+## 4. Phone first
+- Target 60 fps on a mid-range phone; never below 30. Budget a person at ≤ 15k triangles, one draw call.
+- Build heavy things once and cache them (per character key, not per instance).
+- Test at 844×390 landscape, device pixel ratio 2.
+
+## 5. Process
+- Read this file and the Design Script before starting. Keep changes inside the existing structure (each file patches the one before it).
+- Bump the `?v=` cache-busting stamp in index.html for every file you change.
+- Commit with a message that says what the player will notice. Push to `main` on etothesmith/black-berets.
+- If a change makes something look worse anywhere, it is not finished.

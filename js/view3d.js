@@ -278,14 +278,19 @@ function updateCamera3(dt){const cam3=V3.cam,c=camTarget();if(!c)return;
     V3.fovK=(V3.fovK||74)+((run?81:74)-(V3.fovK||74))*Math.min(1,dt*4);cam3.fov=V3.fovK;
     const px=c.x+fx*.12,py=c.y+fy*.12;cam3.position.set(px,eye,py);const p=V3.fpPitch;
     cam3.lookAt(px+fx*Math.cos(p),eye+Math.sin(p),py+fy*Math.cos(p));cam3.updateProjectionMatrix();return;}
-  cam3.fov=58;const piv={x:c.x,y:(crouch?.75:1.05)+(c.z||0)*K3,z:c.y};const d=V3.dist,cp=Math.cos(V3.pitch),sp=Math.sin(V3.pitch);
+  cam3.fov=58;
+  // damped pivot: the camera both sits relative to and looks at this same smoothed point, so it never jitters
+  const pt={x:c.x,y:(crouch?.75:1.05)+(c.z||0)*K3,z:c.y};
+  if(!V3.camInit||!V3.piv||Math.hypot(pt.x-V3.piv.x,pt.z-V3.piv.z)>6){V3.piv={...pt};V3.armK=1;}
+  else{const L=1-Math.exp(-dt*9),Ly=1-Math.exp(-dt*5);V3.piv.x+=(pt.x-V3.piv.x)*L;V3.piv.z+=(pt.z-V3.piv.z)*L;V3.piv.y+=(pt.y-V3.piv.y)*Ly;}
+  const piv=V3.piv,d=V3.dist,cp=Math.cos(V3.pitch),sp=Math.sin(V3.pitch);
   const sh=d<7?.42*(1-d/7):0;const rx=-fy,ry=fx;   // over-the-shoulder offset to the right
-  let tx=piv.x-fx*d*cp+rx*sh,tz=piv.z-fy*d*cp+ry*sh,ty=piv.y+d*sp;
-  // spring arm: pull in when a building is between the camera and the crew member
-  const N=28;let k=1;for(let i=1;i<=N;i++){const f=i/N,x=piv.x+(tx-piv.x)*f,z=piv.z+(tz-piv.z)*f,yy=piv.y+(ty-piv.y)*f;if(heightAt(x,z)>yy-.2){k=Math.max(.12,(i-1.5)/N);break;}}
-  tx=piv.x+(tx-piv.x)*k;tz=piv.z+(tz-piv.z)*k;ty=piv.y+(ty-piv.y)*k;
-  const L=1-Math.exp(-dt*12);if(!V3.camInit){cam3.position.set(tx,ty,tz);V3.camInit=true;}else{cam3.position.x+=(tx-cam3.position.x)*L;cam3.position.y+=(ty-cam3.position.y)*L;cam3.position.z+=(tz-cam3.position.z)*L;}
-  if(k<1){cam3.position.set(tx,ty,tz);}cam3.lookAt(piv.x+rx*sh,piv.y,piv.z+ry*sh);cam3.updateProjectionMatrix();}
+  const ox=-fx*d*cp+rx*sh,oz=-fy*d*cp+ry*sh,oy=d*sp;
+  // spring arm: pull in at once when a building is between camera and crew member, ease back out slowly
+  const N=28;let k=1;for(let i=1;i<=N;i++){const f=i/N,x=piv.x+ox*f,z=piv.z+oz*f,yy=piv.y+oy*f;if(heightAt(x,z)>yy-.2){k=Math.max(.12,(i-1.5)/N);break;}}
+  V3.armK=k<(V3.armK??1)?k:(V3.armK??1)+(k-(V3.armK??1))*(1-Math.exp(-dt*2.5));V3.camInit=true;
+  const a=V3.armK;cam3.position.set(piv.x+ox*a,piv.y+oy*a,piv.z+oz*a);
+  cam3.lookAt(piv.x+rx*sh,piv.y,piv.z+ry*sh);cam3.updateProjectionMatrix();}
 
 /* ---------- per-frame ---------- */
 /* adaptive resolution: drop pixels when frames run long, win them back when there's headroom */
