@@ -145,4 +145,4 @@ window.SS_ASSET_MANIFEST = {
    three equal panels left to right = FRONT, RIGHT-FACING SIDE, BACK, full body in the A-pose, on flat magenta.
    List a key here once its file is in place; the 3D views then paint that sheet instead of the small sprite.
    Prompts: "Black Berets 3D Outfit Prompts.md". */
-const TEX3D=['hawk','ghost','sparks','drift','veil','wren'];
+const TEX3D=['hawk','ghost','sparks','drift','veil','wren','guard','officer','police','veil_uniform'];
