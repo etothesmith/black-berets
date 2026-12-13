@@ -13,7 +13,7 @@ Every briefing includes a **History File** with real, sourced history about the 
 - Skill levels bought with merit, and 4 difficulty levels
 - Minimap radar, adaptive synth music, fast forward, photo mode, colorblind-safe cones
 
-Art slots: `assets/manifest.js`. Design: `Black Berets Design Script.md`. Art prompts: `Black Berets Gemini Prompt Pack.md`.
+Art slots: `assets/manifest.js`. Design: `Black Berets Design Script.md`. Art prompts: `Black Berets Gemini Prompt Pack.md`; 3D outfit sheets: `Black Berets 3D Outfit Prompts.md`.
 
 ## Audio credits
 - Menu music: "Precinct After Hours", generated with Google Gemini music.

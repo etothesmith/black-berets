@@ -44,7 +44,7 @@ const lathe=(pts,s=14)=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vecto
 C3.art={};
 function c3view(key){const A=ART.actors[key];if(!A)return null;const an=A.idle||A.walk||Object.values(A)[0];if(!an||!an.img||!an.img.width)return null;return an;}
 function c3art(key,geos){const lk=key,an=c3view(lk);if(!an||!SETTINGS.chars3dArt)return null;
-  let rec=C3.art[lk];
+  let rec=C3.art[lk]||(C3.sheet&&C3.sheet[lk]);
   if(!rec){const s=an.s,fw=s.frame[0],fh=s.frame[1],cv=document.createElement('canvas');cv.width=fw*3;cv.height=fh;const x=cv.getContext('2d',{willReadFrequently:true});
     const rows=['S','E','N'].map(d=>{let r=s.dirs.indexOf(d);if(r<0&&d==='E')r=s.dirs.indexOf('W');return r;});if(rows.some(r=>r<0))return null;
     const st=[];rows.forEach((r,i)=>{x.drawImage(an.img,0,r*fh,fw,fh,i*fw,0,fw,fh);const d=x.getImageData(i*fw,0,fw,fh).data;let top=fh,bot=0,sx=0,sn=0;

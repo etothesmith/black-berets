@@ -122,3 +122,26 @@ function c3bodyGeo(key,bones,B){const sc=c3sculpt(key),n=sc.P.length/3,g=new THR
 /* pre-build every character's sculpt in idle time after load, so nobody hitches when a new face walks on screen */
 (function c3prewarm(){const ks=Object.keys(C3_DEF);let i=0;const step=dl=>{while(i<ks.length&&(!dl||dl.timeRemaining()>12)){try{c3sculpt(ks[i]);}catch(e){}i++;if(!dl)break;}
   if(i<ks.length)(window.requestIdleCallback||(f=>setTimeout(()=>f(null),120)))(step);};setTimeout(()=>step(null),1500);})();
+
+/* high-resolution 3D outfit sheets (assets/tex3d/<key>.png, listed in TEX3D): front | side (facing right) | back,
+   on flat magenta. Keyed out, cropped per panel and packed into the same atlas layout the sprite art used.
+   If a sheet arrives after a model was built, that character is rebuilt with it. */
+C3.sheet={};
+function c3sheetLoad(key){const im=new Image();im.onload=()=>{try{
+  const W=im.width,H=im.height,pw=Math.floor(W/3),src=document.createElement('canvas');src.width=W;src.height=H;const sx=src.getContext('2d',{willReadFrequently:true});sx.drawImage(im,0,0);
+  const D=sx.getImageData(0,0,W,H),d=D.data;
+  for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],m=Math.min(r,b)-g;   // magenta-ness
+    if(m>60){const a=Math.max(0,Math.min(255,255-(m-60)*2.2));d[i+3]=a;}
+    if(m>0&&d[i+3]>0){const s=Math.min(m,Math.max(0,(r+b)/2-g))*.85;d[i]=Math.max(0,r-s*.5);d[i+2]=Math.max(0,b-s*.5);}}  // despill pink edges
+  sx.putImageData(D,0,0);
+  const box=[];for(let v=0;v<3;v++){let t=H,bo=0,l=pw,r=0;for(let y=0;y<H;y++)for(let x=0;x<pw;x++)if(d[(y*W+v*pw+x)*4+3]>128){if(y<t)t=y;if(y>bo)bo=y;if(x<l)l=x;if(x>r)r=x;}box.push({t,bo,l,r});}
+  const fh=1024,figH=Math.max(...box.map(b=>b.bo-b.t)),k=(fh*.9)/figH,fw=512,cv=document.createElement('canvas');cv.width=fw*3;cv.height=fh;const x=cv.getContext('2d');
+  x.imageSmoothingQuality='high';const st=[];
+  box.forEach((b,v)=>{const w=(b.r-b.l+1)*k,h=(b.bo-b.t+1)*k,dx=v*fw+(fw-w)/2,dy=fh*.95-h;x.drawImage(src,v*pw+b.l,b.t,b.r-b.l+1,b.bo-b.t+1,dx,dy,w,h);});
+  const A=x.getImageData(0,0,fw*3,fh).data;
+  for(let v=0;v<3;v++){let top=fh,bot=0,cxs=0,n=0;for(let y=0;y<fh;y++)for(let xx=0;xx<fw;xx++)if(A[(y*fw*3+v*fw+xx)*4+3]>60){if(y<top)top=y;if(y>bot)bot=y;if(y>fh*.35&&y<fh*.8){cxs+=xx;n++;}}st.push({top,bot,cx:n?cxs/n:fw/2});}
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
+  C3.sheet[key]={t,st,fw,fh};delete C3.art[key];
+  for(const[id,m]of C3.models)if(m.key===key){if(m.root.parent)m.root.parent.remove(m.root);C3.models.delete(id);}   // rebuilt next frame with the sheet
+}catch(e){console.warn('3D sheet '+key,e);}};im.src='assets/tex3d/'+key+'.png?v='+(window.TEX3D_V||1);}
+if(typeof TEX3D!=='undefined')TEX3D.forEach(c3sheetLoad);

@@ -140,3 +140,9 @@ window.SS_ASSET_MANIFEST = {
     train:'audio/train_horn.mp3', bark:'audio/dog_bark.mp3', radio:'audio/radio_click.mp3', splash:'audio/splash.mp3'
   }
 };
+
+/* 3D outfit sheets (optional, high resolution). One image per character key: assets/tex3d/<key>.png,
+   three equal panels left to right = FRONT, RIGHT-FACING SIDE, BACK, full body in the A-pose, on flat magenta.
+   List a key here once its file is in place; the 3D views then paint that sheet instead of the small sprite.
+   Prompts: "Black Berets 3D Outfit Prompts.md". */
+const TEX3D=[];
