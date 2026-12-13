@@ -69,40 +69,63 @@ function c3texMat(t){const m=new THREE.MeshLambertMaterial({map:t,vertexColors:t
 if(SETTINGS.chars3dArt==null)SETTINGS.chars3dArt=true;
 function c3mat(){if(!C3.mat){C3.mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});}return C3.mat;}
 function c3shade(hex,k){const c=new THREE.Color(hex);c.multiplyScalar(k);return '#'+c.getHexString();}
+/* fit the body to the drawing: measure the front and side art (shoulders, arms, chest, waist, legs, head)
+   so the 3D shape follows the painted figure instead of a generic action-figure build */
+C3.fit={};
+function c3spans(d,fw,y){const out=[];let l=-1;for(let x=0;x<fw;x++){const on=d[(y*fw+x)*4+3]>60;if(on&&l<0)l=x;if(!on&&l>=0){if(x-l>1)out.push([l,x-1]);l=-1;}}if(l>=0)out.push([l,fw-1]);return out;}
+function c3fit(key,B,F){if(C3.fit[key])return C3.fit[key];const df={sw:.125*B,aR:.03*B,cR:(F?.092:.1)*B,wR:(F?.078:.088)*B,dz:.6,hw:.052*B,lR:.045*B,hs:.95};
+  const an=c3view(key);if(!an||!SETTINGS.chars3dArt)return df;const s=an.s,fw=s.frame[0],fh=s.frame[1],rS=s.dirs.indexOf('S'),rE=s.dirs.indexOf('E');if(rS<0)return df;
+  const cv=document.createElement('canvas');cv.width=fw;cv.height=fh*2;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(an.img,0,rS*fh,fw,fh,0,0,fw,fh);if(rE>=0)x.drawImage(an.img,0,rE*fh,fw,fh,0,fh,fw,fh);
+  const dS=x.getImageData(0,0,fw,fh).data,dE=rE>=0?x.getImageData(0,fh,fw,fh).data:null;
+  let top=fh,bot=0;for(let y=0;y<fh;y++)for(let xx=0;xx<fw;xx++)if(dS[(y*fw+xx)*4+3]>60){if(y<top)top=y;if(y>bot)bot=y;}const H=bot-top;if(H<60)return df;
+  const u=1.03/H,row=f=>Math.round(top+f*H),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const all=c3spans(dS,fw,row(.5)).concat(c3spans(dS,fw,row(.3)));let cx=fw/2;{let sx=0,n=0;for(const[l,r]of c3spans(dS,fw,row(.4))){sx+=(l+r)/2*(r-l);n+=r-l;}if(n)cx=sx/n;}
+  const fitRow=f=>{const sp=c3spans(dS,fw,row(f)).filter(([l,r])=>r-l>2);if(!sp.length)return null;const outer=(sp[sp.length-1][1]-sp[0][0]+1)*u;
+    if(sp.length>=3){const mid=sp.reduce((b,q)=>Math.abs((q[0]+q[1])/2-cx)<Math.abs((b[0]+b[1])/2-cx)?q:b);const arms=[sp[0],sp[sp.length-1]];
+      return{outer,tor:(mid[1]-mid[0]+1)/2*u,aR:arms.reduce((a,q)=>a+(q[1]-q[0]+1)/4,0)*u,sw:arms.reduce((a,q)=>a+Math.abs((q[0]+q[1])/2-cx)/2,0)*u};}
+    return{outer};};
+  const r3=fitRow(.3),r45=fitRow(.45),aR=cl(r3&&r3.aR||r45&&r45.aR||.03,.024,.036);
+  let sw=r3&&r3.sw?r3.sw:r3?r3.outer/2-aR:df.sw;sw=cl(sw,.1,.17);
+  const cR=cl(r3&&r3.tor?r3.tor:sw-aR*1.15,.068,.122),wR=cl(r45&&r45.tor?r45.tor:cR*.86,.058,cR*.98);
+  let hw=df.hw,lR=df.lR;{const sp=c3spans(dS,fw,row(.74)).filter(([l,r])=>r-l>2);if(sp.length>=2){hw=cl((Math.abs((sp[0][0]+sp[0][1])/2-cx)+Math.abs((sp[sp.length-1][0]+sp[sp.length-1][1])/2-cx))/2*u,.035,.065);lR=cl((sp[0][1]-sp[0][0]+sp[sp.length-1][1]-sp[sp.length-1][0]+2)/4*u*1.15,.034,.052);}}
+  let hs=df.hs;{const sp=c3spans(dS,fw,row(.1));if(sp.length){const w=(sp[sp.length-1][1]-sp[0][0]+1)*u;hs=cl(w/2/.06,.78,1.05);}}
+  let dz=df.dz;if(dE){let cxE=fw/2;const sp=c3spans(dE,fw,row(.32)).filter(([l,r])=>r-l>2);if(sp.length){const q=sp.reduce((b,q)=>q[1]-q[0]>b[1]-b[0]?q:b);dz=cl((q[1]-q[0]+1)*u*.88/2/cR,.45,.85);}}
+  sw=Math.min(sw,cR+aR*1.2);
+  return C3.fit[key]={sw,aR,cR,wR,dz,hw,lR,hs};}
 /* build one person: returns {root,j:{...joints}} ; all sizes for a 1.0-unit-tall adult */
 function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,B=(D.build||1)*(F?.9:1),mat=c3mat(),G=D.gear||[];
   const j={},root=new THREE.Group(),PARTS=[],mk=(name,parent,x,y,z)=>{const o=new THREE.Bone();o.position.set(x,y,z);parent.add(o);j[name]=o;return o;};
   const mesh=(parts,bone)=>{for(const g of parts)PARTS.push([g,bone]);};
-  const hipH=.5,sw=.128*B,hw=.056*B;
+  const FT=c3fit(key,B,F),hipH=.5,sw=FT.sw,hw=FT.hw,aR=FT.aR,cR=FT.cR,wR=FT.wR,dz=FT.dz,lR=FT.lR,fz=cR*dz;
   const hips=mk('hips',root,0,hipH,0),spine=mk('spine',hips,0,.03,0),neck=mk('neck',spine,0,.285,0),head=mk('head',neck,0,.035,0);
   const shL=mk('shL',spine,sw,.25,0),shR=mk('shR',spine,-sw,.25,0),elL=mk('elL',shL,0,-.15,0),elR=mk('elR',shR,0,-.15,0);
   const hpL=mk('hpL',hips,hw,0,0),hpR=mk('hpR',hips,-hw,0,0),knL=mk('knL',hpL,0,-.245,0),knR=mk('knR',hpR,0,-.245,0);
   const dark=c3shade(D.top,.6),beltC=D.coat?D.top:'#1a1410';
   // pelvis, belt + coat skirt
-  {const p=[];c3part(p,lathe([[0,-.06],[.08*B,-.055],[.093*B,-.02],[.096*B,.03],[0,.03]]),D.pants,M4(0,0,0,0,0,0,1,1,.72));
-    if(!D.coat)c3part(p,cyl(.102*B,.102*B,.026),beltC,M4(0,.035,0,0,0,0,1,1,.73)),c3part(p,box(.026,.022,.01),'#b8a060',M4(0,.035,.075));
-    if(D.coat)c3part(p,lathe([[.1*B,.03],[.108*B,-.06],[.13*B,-.2],[.14*B,-.26]]),D.top,M4(0,0,0,0,0,0,1,1,.78)),c3part(p,box(.006,.28,.004),dark,M4(0,-.1,.105*B));
+  {const p=[];const pR=Math.max(wR,hw+lR*.9);c3part(p,lathe([[0,-.06],[pR*.85,-.055],[pR*.98,-.02],[wR,.03],[0,.03]]),D.pants,M4(0,0,0,0,0,0,1,1,dz*1.05));
+    if(!D.coat)c3part(p,cyl(wR*1.03,wR*1.03,.026),beltC,M4(0,.035,0,0,0,0,1,1,dz*1.06)),c3part(p,box(.026,.022,.01),'#b8a060',M4(0,.035,wR*dz*1.06));
+    if(D.coat)c3part(p,lathe([[wR*1.02,.03],[pR*1.08,-.06],[pR*1.3,-.2],[pR*1.38,-.26]]),D.top,M4(0,0,0,0,0,0,1,1,dz*1.1)),c3part(p,box(.006,.28,.004),dark,M4(0,-.1,pR*1.2*dz*1.1));
     mesh(p,hips);}
   // torso (jacket shaped by a lathe profile), shoulders, neck, collar, gear
   {const p=[],k=B*(F?.94:1);
-    c3part(p,lathe([[0,-.02],[.098*k,-.02],[.096*k,.05],[.104*k,.14],[.112*k,.21],[.104*k,.25],[.07*k,.28],[0,.285]]),D.top,M4(0,0,0,0,0,0,1,1,.68));
-    if(F)c3part(p,sph(.07,14,8),D.top,M4(0,.17,.02,0,0,0,1.2,.6,.62));
-    c3part(p,sph(.04*B),D.top,M4(sw*.92,.243,0,0,0,0,1.05,.8,.9));c3part(p,sph(.04*B),D.top,M4(-sw*.92,.243,0,0,0,0,1.05,.8,.9));
+    c3part(p,lathe([[0,-.02],[wR*1.03,-.02],[wR,.05],[wR+(cR-wR)*.55,.13],[cR,.19],[cR*.96,.24],[cR*.62,.278],[0,.287]]),D.top,M4(0,0,0,0,0,0,1,1,dz));
+    if(F)c3part(p,sph(cR*.7,14,8),D.top,M4(0,.175,fz*.25,0,0,0,1.2,.55,dz));
+    c3part(p,sph(aR*1.12),D.top,M4(sw*.94,.245,0,0,0,0,1.15,.75,.9));c3part(p,sph(aR*1.12),D.top,M4(-sw*.94,.245,0,0,0,0,1.15,.75,.9));
     c3part(p,cyl(.03,.034,.06,10),D.skin,M4(0,.29,.005));
     c3part(p,lathe([[.034,.0],[.05,.0],[.04,.03],[.034,.03]],12),D.shirt,M4(0,.265,.0,0,0,0,1,1,.95));
-    if(!D.coat&&D.shirt!==D.top)c3part(p,box(.05,.14,.006),D.shirt,M4(0,.2,.071*k));  // shirt in the open jacket
-    c3part(p,box(.006,D.shirt!==D.top&&!D.coat?.13:.24,.004),dark,M4(D.shirt!==D.top&&!D.coat?.028:0,D.shirt!==D.top&&!D.coat?.14:.12,.073*k)); // zip / placket
-    if(D.collar||key==='hawk')for(const sx of[1,-1])c3part(p,box(.045,.07,.008),D.top,M4(sx*.032,.235,.068*k,-.25,0,sx*.45));
-    if(key==='guard'||key==='police'||key==='officer'||key==='veil_uniform')for(const sx of[1,-1])c3part(p,box(.042,.04,.008),dark,M4(sx*.045,.19,.073*k)),c3part(p,box(.044,.012,.01),dark,M4(sx*.045,.212,.075*k));
-    if(key==='sparks'||key==='civ3')for(const sx of[1,-1])c3part(p,box(.05,.045,.008),dark,M4(sx*.05,.06,.07*k));
+    if(!D.coat&&D.shirt!==D.top)c3part(p,box(.05,.14,.006),D.shirt,M4(0,.2,fz*.97));  // shirt in the open jacket
+    c3part(p,box(.006,D.shirt!==D.top&&!D.coat?.13:.24,.004),dark,M4(D.shirt!==D.top&&!D.coat?.028:0,D.shirt!==D.top&&!D.coat?.14:.12,fz)); // zip / placket
+    if(D.collar||key==='hawk')for(const sx of[1,-1])c3part(p,box(.045,.07,.008),D.top,M4(sx*.032,.235,fz*.93,-.25,0,sx*.45));
+    if(key==='guard'||key==='police'||key==='officer'||key==='veil_uniform')for(const sx of[1,-1])c3part(p,box(.042,.04,.008),dark,M4(sx*.045,.19,fz)),c3part(p,box(.044,.012,.01),dark,M4(sx*.045,.212,fz+.002));
+    if(key==='sparks'||key==='civ3')for(const sx of[1,-1])c3part(p,box(.05,.045,.008),dark,M4(sx*.05,.06,fz*.95));
     if(G.includes('fur'))c3part(p,new THREE.TorusGeometry(.065,.03,8,16),'#8a5a30',M4(0,.262,0,PI/2,0,0));
-    if(G.includes('armband'))c3part(p,cyl(.05,.05,.035,10),'#b8282a',M4(sw,.15,0));
-    if(G.includes('badge'))c3part(p,box(.022,.026,.008),'#d8c870',M4(.045,.2,.077*k));
-    if(G.includes('belt'))c3part(p,cyl(.1,.1,.03),'#121212',M4(0,.0,0,0,0,0,1,1,.73)),c3part(p,box(.04,.05,.03),'#1a1a1a',M4(-.09,-.015,.02));
+    if(G.includes('armband'))c3part(p,cyl(aR*1.2,aR*1.2,.035,10),'#b8282a',M4(sw,.15,0));
+    if(G.includes('badge'))c3part(p,box(.022,.026,.008),'#d8c870',M4(.045,.2,fz+.004));
+    if(G.includes('belt'))c3part(p,cyl(wR*1.04,wR*1.04,.03),'#121212',M4(0,.0,0,0,0,0,1,1,dz*1.06)),c3part(p,box(.04,.05,.03),'#1a1a1a',M4(-wR*.95,-.015,.02));
     if(G.includes('stetho'))c3part(p,new THREE.TorusGeometry(.05,.007,5,12,PI),'#202020',M4(0,.24,.05,PI*.55,0,PI));
-    if(G.includes('rifleBack'))c3part(p,box(.022,.52,.026),'#2a2622',M4(.02,.13,-.085,0,0,.6)),c3part(p,box(.03,.12,.05),'#5a3a1e',M4(-.1,-.03,-.085,0,0,.6));
-    if(G.includes('tank'))c3part(p,cap(.045,.16),'#c8c8c0',M4(0,.15,-.095));
-    if(G.includes('bag'))c3part(p,box(.12,.1,.05),'#8a6a3a',M4(-.11,-.02,.03)),c3part(p,box(.012,.34,.008),'#5a4020',M4(0,.13,.076,0,0,.72));
+    if(G.includes('rifleBack'))c3part(p,box(.022,.52,.026),'#2a2622',M4(.02,.13,-fz-.01,0,0,.6)),c3part(p,box(.03,.12,.05),'#5a3a1e',M4(-.1,-.03,-fz-.01,0,0,.6));
+    if(G.includes('tank'))c3part(p,cap(.045,.16),'#c8c8c0',M4(0,.15,-fz-.035));
+    if(G.includes('bag'))c3part(p,box(.12,.1,.05),'#8a6a3a',M4(-wR-.03,-.02,.03)),c3part(p,box(.012,.34,.008),'#5a4020',M4(0,.13,.076,0,0,.72));
     mesh(p,spine);}
   // head and face
   {const h=[],hr=.066,sk=D.skin,lip=c3shade(sk,.7),brow=D.hairC&&D.hair!=='none'?D.hairC:c3shade(sk,.45);
@@ -128,11 +151,11 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,B=(D.build|
     if(D.hat==='church')c3part(h,cyl(.1,.1,.008,18),hc,M4(0,.135,0)),c3part(h,cyl(.058,.068,.06,14),hc,M4(0,.162,0)),c3part(h,sph(.016),'#c0485a',M4(.05,.15,.03));
     if(D.hat==='flat')c3part(h,sph(.074,16,8),hc,M4(0,.122,.0,0,0,0,1.02,.45,1.1)),c3part(h,box(.09,.008,.04),hc,M4(0,.115,.07));
     if(G.includes('goggles'))c3part(h,box(.11,.032,.03),'#2a3a3a',M4(0,.135,.05)),c3part(h,cyl(.068,.068,.012),'#1a1a1a',M4(0,.135,0));
-    mesh(h,head);}
+    const hS=new THREE.Matrix4().makeScale(FT.hs,FT.hs,FT.hs);for(const g of h)g.applyMatrix4(hS);mesh(h,head);}
   // arms: upper (sleeve) and forearm + cuff + hand with thumb
-  for(const s of['L','R']){const sx=s==='L'?1:-1,u=[],f=[];c3part(u,cyl(.04*B,.034*B,.15,12),D.top,M4(0,-.075,0));c3part(u,sph(.034*B,12,8),D.top,M4(0,-.15,0));
-    c3part(f,cyl(.033*B,.028*B,.13,12),D.top,M4(0,-.065,0));c3part(f,cyl(.029*B,.029*B,.014,12),dark,M4(0,-.127,0));
-    c3part(f,sph(.026,10,8),D.skin,M4(0,-.155,.003,0,0,0,.75,1.25,1));c3part(f,cap(.008,.018),D.skin,M4(-sx*.012,-.145,.016,.4,0,0));
+  for(const s of['L','R']){const sx=s==='L'?1:-1,u=[],f=[];c3part(u,cyl(aR,aR*.84,.15,12),D.top,M4(0,-.075,0));c3part(u,sph(aR*.84,12,8),D.top,M4(0,-.15,0));
+    c3part(f,cyl(aR*.82,aR*.68,.13,12),D.top,M4(0,-.065,0));c3part(f,cyl(aR*.7,aR*.7,.014,12),dark,M4(0,-.127,0));
+    c3part(f,sph(.022,10,8),D.skin,M4(0,-.152,.003,0,0,0,.75,1.3,1));c3part(f,cap(.008,.018),D.skin,M4(-sx*.012,-.145,.016,.4,0,0));
     if(s==='R'&&G.includes('case'))c3part(f,box(.09,.07,.025),'#4a3020',M4(0,-.2,0)),c3part(f,box(.03,.012,.008),'#2a1a10',M4(0,-.16,0));
     if(s==='R'&&G.includes('purse'))c3part(f,box(.07,.06,.03),'#6a3a20',M4(0,-.13,.03));
     if(s==='L'&&G.includes('grocery'))c3part(f,box(.09,.12,.07),'#b89a6a',M4(.01,-.15,.05)),c3part(f,sph(.025),'#4a8a2a',M4(.02,-.08,.05));
@@ -143,9 +166,9 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,B=(D.build|
     c3part(r,box(.024,.14,.03),'#5a3a1e',M4(0,.03,.006));c3part(r,box(.012,.05,.03),'#1e1e1e',M4(0,-.07,.02));
     const rg=new THREE.Bone();rg.position.set(-.01,.14,.12);spine.add(rg);j.rifle=rg;mesh(r,rg);C3.notex=0;}
   // legs: tapered thigh + shin, cuff, rounded shoe
-  for(const s of['L','R']){const t=[],n=[];c3part(t,cyl(.056*B,.045*B,.25,12),D.pants,M4(0,-.12,0));c3part(t,sph(.054*B,12,8),D.pants,M4(0,0,0));c3part(t,sph(.045*B,12,8),D.pants,M4(0,-.245,0));
-    c3part(n,cyl(.044*B,.034*B,.22,12),D.pants,M4(0,-.11,0));c3part(n,cyl(.037*B,.037*B,.02,12),c3shade(D.pants,.8),M4(0,-.215,0));
-    c3part(n,cap(.033*B,.07),D.shoes,M4(0,-.232,.028,PI/2,0,0,1,1,.75));c3part(n,box(.062*B,.012,.13),c3shade(D.shoes,.6),M4(0,-.255,.026));
+  for(const s of['L','R']){const t=[],n=[];c3part(t,cyl(lR,lR*.76,.25,12),D.pants,M4(0,-.12,0));c3part(t,sph(lR*.96,12,8),D.pants,M4(0,0,0));c3part(t,sph(lR*.76,12,8),D.pants,M4(0,-.245,0));
+    c3part(n,cyl(lR*.76,lR*.6,.22,12),D.pants,M4(0,-.11,0));c3part(n,cyl(lR*.64,lR*.64,.02,12),c3shade(D.pants,.8),M4(0,-.215,0));
+    c3part(n,cap(lR*.66,.07),D.shoes,M4(0,-.232,.028,PI/2,0,0,1,1,.75));c3part(n,box(lR*1.3,.012,.13),c3shade(D.shoes,.6),M4(0,-.255,.026));
     mesh(t,j['hp'+s]);mesh(n,j['kn'+s]);}
   // one skinned mesh per person: every part rides its bone rigidly, so the whole body is a single draw call
   root.updateMatrixWorld(true);const bones=[];hips.traverse(o=>{if(o.isBone)bones.push(o);});
