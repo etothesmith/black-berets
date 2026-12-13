@@ -141,8 +141,8 @@ window.SS_ASSET_MANIFEST = {
   }
 };
 
-/* 3D outfit sheets (optional, high resolution). One image per character key: assets/tex3d/<key>.png,
+/* 3D outfit sheets (optional, high resolution). One image per character key: assets/tex3d/<key>.jpg,
    three equal panels left to right = FRONT, RIGHT-FACING SIDE, BACK, full body in the A-pose, on flat magenta.
    List a key here once its file is in place; the 3D views then paint that sheet instead of the small sprite.
    Prompts: "Black Berets 3D Outfit Prompts.md". */
-const TEX3D=[];
+const TEX3D=['hawk','ghost','sparks','drift','veil','wren'];

@@ -15,7 +15,7 @@ const C3_DEF={
   drift:{skin:'#5a3a26',hat:'none',hair:'short',hairC:'#141010',top:'#16191c',shirt:'#16191c',pants:'#16191c',shoes:'#0e1012',gear:['goggles','tank']},
   veil:{skin:'#8a5a3a',hat:'wrap',hatC:'#d07a2a',hair:'none',top:'#c89a62',shirt:'#e8d8b8',pants:'#2a2420',shoes:'#3a2418',female:1,coat:1,gear:['fur']},
   veil_uniform:{skin:'#8a5a3a',hat:'field',hatC:'#5a6650',hair:'none',top:'#6b7560',shirt:'#6b7560',pants:'#5e6854',shoes:'#1e1e1e',female:1,gear:['armband']},
-  wren:{skin:'#6a4430',hat:'puff',hatC:'#1a1410',hair:'none',top:'#eeeeea',shirt:'#4fb3a8',pants:'#3e5a7a',shoes:'#e8e2d8',female:1,coat:1,gear:['stetho']},
+  wren:{skin:'#6a4430',hat:'puff',hatC:'#1a1410',hair:'none',top:'#eeeeea',shirt:'#4fb3a8',pants:'#3e5a7a',shoes:'#e8e2d8',female:1,coat:1,openCoat:1,gear:['stetho']},
   guard:{skin:'#e0b896',hat:'field',hatC:'#5a6650',hair:'short',hairC:'#6a4a2a',top:'#6b7560',shirt:'#6b7560',pants:'#5e6854',shoes:'#1e1e1e',gear:['armband','rifle'],build:1.05},
   officer:{skin:'#e3bca0',hat:'peaked',hatC:'#1f2a44',hair:'short',hairC:'#5a3a20',top:'#26324d',shirt:'#26324d',pants:'#26324d',shoes:'#121212',gear:['armband','belt'],build:1.05},
   police:{skin:'#e6c0a2',hat:'peaked',hatC:'#18223a',hair:'short',hairC:'#6a4a2a',top:'#1f2c48',shirt:'#1f2c48',pants:'#1b2640',shoes:'#0e0e0e',gear:['badge','belt'],build:1.08},
@@ -107,7 +107,7 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,mat=c3mat()
   // belt + coat skirt on the hips
   {const p=[],bx=xw(.535),bz=zf(.535);
     if(!D.coat)c3part(p,cyl(bx*1.035,bx*1.035,.024,20),'#1a1410',M4(0,.035,0,0,0,0,1,1,bz/bx*1.035)),c3part(p,box(.024,.02,.008),'#b8a060',M4(0,.035,bz*1.04));
-    if(D.coat){C3.notex=1;const r0=bx*1.03,pR=Math.max(S.pR*1.04,hw+S.lR+.012),k=zf(.53)/bx*1.08;
+    if(D.coat){C3.notex=!(C3.sheet&&C3.sheet[key])||!!D.openCoat;const r0=bx*1.03,pR=Math.max(S.pR*1.04,hw+S.lR+.012),k=zf(.53)/bx*1.08;
       c3part(p,lathe([[r0,.035],[pR*1.08,-.05],[pR*1.24,-.17],[pR*1.34,-.23]],20),D.top,M4(0,0,0,0,0,0,1,1,k));c3part(p,box(.006,.27,.004),dark,M4(0,-.11,pR*1.15*k));C3.notex=0;}
     mesh(p,hips);}
   // details on the torso, placed on the sculpted surface
@@ -173,7 +173,7 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,mat=c3mat()
     c3part(r,box(.024,.14,.03),'#5a3a1e',M4(0,.03,.006));c3part(r,box(.012,.05,.03),'#1e1e1e',M4(0,-.07,.02));
     const rg=new THREE.Bone();rg.position.set(-.01,.14,.12);spine.add(rg);j.rifle=rg;mesh(r,rg);C3.notex=0;}
   // soles under the sculpted shoes
-  for(const s of['L','R']){const n=[];C3.notex=1;c3part(n,box(S.lR*1.5+.006,.01,.15),c3shade(D.shoes,.55),M4(0,-.24,.026));C3.notex=0;mesh(n,j['kn'+s]);}
+  for(const s of['L','R']){const n=[];C3.notex=1;c3part(n,box(S.lR*1.25+.004,.01,.14),c3shade(D.shoes,.55),M4(0,-.24,.026));C3.notex=0;mesh(n,j['kn'+s]);}
   // one skinned mesh per person: the sculpted skin plus every rigid part riding its bone — a single draw call
   root.updateMatrixWorld(true);const bones=[];hips.traverse(o=>{if(o.isBone)bones.push(o);});
   const BI={};for(const n in j)if(j[n].isBone)BI[n]=bones.indexOf(j[n]);
