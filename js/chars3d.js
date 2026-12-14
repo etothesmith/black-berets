@@ -107,8 +107,8 @@ function c3build(key){const D=C3_DEF[key]||C3_DEF.guard,F=!!D.female,mat=c3mat()
   // belt + coat skirt on the hips
   {const p=[],bx=xw(.535),bz=zf(.535);
     if(!D.coat)c3part(p,cyl(bx*1.035,bx*1.035,.024,20),'#1a1410',M4(0,.035,0,0,0,0,1,1,bz/bx*1.035)),c3part(p,box(.024,.02,.008),'#b8a060',M4(0,.035,bz*1.04));
-    if(D.coat){C3.notex=!(C3.sheet&&C3.sheet[key])||!!D.openCoat;const r0=bx*1.03,pR=Math.max(S.pR*1.04,hw+S.lR+.012),k=zf(.53)/bx*1.08;
-      c3part(p,lathe([[r0,.035],[pR*1.08,-.05],[pR*1.24,-.17],[pR*1.34,-.23]],20),D.top,M4(0,0,0,0,0,0,1,1,k));c3part(p,box(.006,.27,.004),dark,M4(0,-.11,pR*1.15*k));C3.notex=0;}
+    if(D.coat){const AF=C3.fitArt&&C3.fitArt[key],HL=AF&&AF.hem&&!D.openCoat?Math.max(.6,Math.min(1.35,(.5-AF.hem-.012)/.23)):1;C3.notex=!(C3.sheet&&C3.sheet[key])||!!D.openCoat;const r0=bx*1.03,pR=Math.max(S.pR*1.04,hw+S.lR+.012),k=zf(.53)/bx*1.08;
+      c3part(p,lathe([[r0,.035],[pR*1.08,-.05],[pR*1.24,-.17*HL],[pR*1.34,-.23*HL]],20),D.top,M4(0,0,0,0,0,0,1,1,k));c3part(p,box(.006,.27*HL,.004),dark,M4(0,-.11*HL,pR*1.15*k));C3.notex=0;}
     mesh(p,hips);}
   // details on the torso, placed on the sculpted surface
   {const p=[],Z=yr=>zf(SY+yr);

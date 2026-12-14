@@ -149,6 +149,8 @@ function c3sheetLoad(key){const im=new Image();im.onload=()=>{try{
     const fit={};const lg=spans(.2);if(lg.length>=2){const a=lg[0],b=lg[lg.length-1];fit.hw=((b[0]+b[1])/2-(a[0]+a[1])/2)/2*u;}
     const sw=c3shape(key).sw,ang=[];for(const y3 of[.66,.6,.56]){const sp=spans(y3);if(sp.length>=3){const a=sp[0],b=sp[sp.length-1],ax=((b[0]+b[1])/2-(a[0]+a[1])/2)/2*u;ang.push(Math.atan2(Math.max(0,ax-sw),.775-y3));}}
     fit.A=ang.length?Math.max(.12,Math.min(.62,ang.reduce((p,q)=>p+q,0)/ang.length)):.14;
+    // coat hem: walk down the middle (between the legs) until the drawing turns transparent
+    {const cx=Math.round(f.cx);for(let y3=.47;y3>.12;y3-=.005){const row=Math.round(f.bot-y3/u);if(A[(row*fw*3+cx)*4+3]<100){fit.hem=y3;break;}}}
     (C3.fitArt||(C3.fitArt={}))[key]=fit;delete C3.shape[key];delete C3.sculpt[key];}
   for(const[id,m]of C3.models)if(m.key===key){if(m.root.parent)m.root.parent.remove(m.root);C3.models.delete(id);}   // rebuilt next frame with the sheet
 }catch(e){console.warn('3D sheet '+key,e);}};im.src='assets/tex3d/'+key+'.jpg?v='+(window.TEX3D_V||1);}
