@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/ch_m3.jpg-5de89647985c1de7d08eb1bf329bcbf8.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
