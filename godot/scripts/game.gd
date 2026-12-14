@@ -50,6 +50,7 @@ var ability_mode := ""
 var sleepers := 3
 var firecrackers := 3
 var whistle_cd := 0.0
+var sedatives := 3
 
 func ability_for(u: Unit) -> String:
 	if u == null: return ""
@@ -57,6 +58,7 @@ func ability_for(u: Unit) -> String:
 		"Deacon": return "WHISTLE"
 		"Sol": return "SLEEPER x%d" % sleepers
 		"Otis": return "FIRECRACKER x%d" % firecrackers
+		"Velvet": return "DISTRACT" if u.disguised else ""
 	return ""
 
 func use_ability() -> void:
@@ -77,6 +79,8 @@ func use_ability() -> void:
 			if sleepers <= 0:
 				msg_crew(u, "Out of sleepers, cher."); return
 			ability_mode = "sleeper"; hud.say("", "Sleeper round: tap a guard within 22 m that Sol can see.", 3.0)
+		"Velvet":
+			ability_mode = "distract"; hud.say("", "Distract: tap a guard. Velvet strolls over and keeps him talking — his eyes stay on her.", 3.0)
 		"Otis":
 			if firecrackers <= 0:
 				msg_crew(u, "Fresh out of firecrackers."); return
@@ -100,12 +104,61 @@ func _ability_tap(sp: Vector2) -> bool:
 			msg_crew(u, "No clean shot from here, cher."); return true
 		sleeper_shot(u, best)
 		return true
+	if mode == "distract":
+		var best2: Unit = null; var bd2 := 60.0
+		for e in enemies:
+			if not e.active_enemy() or e.state == Unit.S.ALERT: continue
+			var d2 := cam.unproject_position(e.position + Vector3(0, 1.0, 0)).distance_to(sp)
+			if d2 < bd2: bd2 = d2; best2 = e
+		if best2 == null:
+			hud.say("", "No guard there.", 1.5); return true
+		order_distract(u, best2)
+		return true
 	if mode == "firecracker":
 		var gp = _ground(o, dir)
 		if gp == null: return true
 		throw_firecracker(u, gp)
 		return true
 	return false
+
+func order_distract(u: Unit, e: Unit) -> void:
+	if e.key == "officer":
+		msg_crew(u, "A supervisor? Honey, he'd see right through me."); return
+	u.order_lock = 999.0
+	u.move_to(level.nearest_walkable(e.position + (u.position - e.position).normalized() * 1.3), false, func():
+		if not u.disguised or not e.active_enemy(): return
+		u.face(e.position)
+		e.distracted_t = 18.0; e.distract_by = u
+		u.play("Idle_Talking", 0.2)
+		msg_crew(u, ["Evening, sugar. They got you on nights too?", "Honey, you look like you need a cigarette.", "You know the new girl at the switchboard? Let me tell you..."][randi() % 3])
+		msg_enemy(e, ["Heh. Yeah, ma'am. Long shift.", "Didn't know they hired gals like you.", "Sure, I got a minute."][randi() % 3]))
+
+## Velvet's syringe: silent, close, only on a guard she's distracting (or one with his back turned).
+func order_sedate(u: Unit, e: Unit) -> void:
+	if sedatives <= 0:
+		msg_crew(u, "Out of sleep juice, sugar."); return
+	u.order_lock = 999.0
+	u.move_to(level.nearest_walkable(e.position + (u.position - e.position).normalized() * 0.8), false, func():
+		if not e.active_enemy() or u.position.distance_to(e.position) > 1.8: return
+		sedatives -= 1
+		u.face(e.position); u.play_once("Interact", 0.1)
+		get_tree().create_timer(0.5).timeout.connect(func():
+			if e.active_enemy():
+				e.go_down(false); e.distracted_t = 0.0
+				msg_crew(u, "Shh. Sweet dreams, baby.")
+				# anyone watching sees a "HALBERD girl" drop a guard
+				for w in enemies:
+					if w == e or not w.active_enemy(): continue
+					var to: Vector3 = u.position - w.position; to.y = 0
+					if to.length() < 12.0 and rad_to_deg(w.forward().angle_to(to.normalized())) < 55.0 and los(w.eye(), u.chest()):
+						u.disguised = false; disguise_blown(w, u); break
+				_update_objectives()))
+
+func disguise_blown(by: Unit, u: Unit) -> void:
+	msg_enemy(by, "Wait — that's no HALBERD girl! Grab her!")
+	hud.stamp("VELVET'S COVER IS BLOWN")
+	by.go_alert(u.position, false)
+	hud.refresh_squad()
 
 func sleeper_shot(u: Unit, tgt: Unit) -> void:
 	sleepers -= 1
@@ -164,6 +217,7 @@ func _ready() -> void:
 	if "m2" in OS.get_cmdline_user_args(): Campaign.current = 2
 	if "m3" in OS.get_cmdline_user_args(): Campaign.current = 3
 	if "m4" in OS.get_cmdline_user_args(): Campaign.current = 4
+	if "m5" in OS.get_cmdline_user_args(): Campaign.current = 5
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
@@ -173,9 +227,11 @@ func _ready() -> void:
 	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	# crew
-	for i in CREW.size():
-		var u := _spawn("crew", CREW[i][0], level.spawns.crew[i], level.spawns.get("crew_yaw", PI))
-		u.nick = CREW[i][1]; crew.append(u)
+	var roster: Array = Campaign.m().get("crew", CREW)
+	for i in roster.size():
+		var u := _spawn("crew", roster[i][0], level.spawns.crew[i], level.spawns.get("crew_yaw", PI))
+		u.nick = roster[i][1]; crew.append(u)
+		if u.key == "veil_uniform": u.disguised = true
 	var ei := 0
 	for e in level.spawns.enemies:
 		var u := _spawn("enemy", e[0], e[1], e[2])
@@ -227,6 +283,8 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "autoplay_m5":
+			add_child(load("res://scripts/autoplay_m5.gd").new())
 		if a == "autoplay_m4":
 			add_child(load("res://scripts/autoplay_m4.gd").new())
 		if a == "autoplay_m3":
@@ -1068,6 +1126,9 @@ func _tap_unit(u: Unit, sp: Vector2) -> void:
 		items.append(["Zip-tie him", func():
 			actor.move_to(u.position + (actor.position - u.position).normalized() * 0.8, false, func():
 				actor.do_action("Fixing_Kneeling", 1.4, func(): u.set_meta("tied", true); arrests += 1; msg_crew(actor, "Cuffed while he's out."); _update_objectives()))])
+	elif u.active_enemy() and actor.nick == "Velvet" and actor.disguised:
+		items.append(["Velvet: chat him up (distract)", func(): order_distract(actor, u)])
+		if u.distracted_t > 0.0 or u.position.distance_to(actor.position) < 3.0: items.append(["Velvet: sedate him (%d left)" % sedatives, func(): order_sedate(actor, u)])
 	elif u.active_enemy():
 		items.append(["HANDS UP! (shout)", func(): _cmd(actor, "HANDS UP", u, func(): shout(actor))])
 		if u.state != Unit.S.ALERT: items.append(["Sneak up & knock out", func(): _cmd(actor, "KNOCK OUT", u, func(): order_takedown(actor, u))])

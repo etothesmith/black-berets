@@ -14,6 +14,9 @@ var hp := 100.0
 var state := S.IDLE
 var model: Node3D
 var carrying: Unit = null        # crew: the body on my shoulders
+var disguised := false           # Velvet in a HALBERD uniform: plain guards look right past her
+var distracted_t := 0.0          # a guard chatting with Velvet: eyes locked on her
+var distract_by: Unit = null
 var carried_by: Unit = null      # enemy: who is carrying me
 var hidden_body := false         # dropped in the dark: guards only notice it up close
 var body_seen := false
@@ -276,6 +279,8 @@ func chest() -> Vector3: return position + Vector3(0, CHEST if not crouched else
 func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
 	var to := u.position - position; to.y = 0
 	var d := to.length()
+	# a disguised Velvet passes — unless a supervisor gets a close look, or she's doing something no guard does
+	if u.disguised and u.carrying == null and not (key == "officer" and d < 4.5) and not (u.run and u.moving() and d < 8.0): return false
 	var r := rng
 	if u.crouched: r *= 0.62
 	if game.is_dark(u.position): r *= 0.7
@@ -286,7 +291,7 @@ func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
 	return game.los(eye(), u.chest())
 
 func hears(u: Unit) -> bool:
-	if not u.moving() or u.crouched or game.cover_t > 0.0: return false
+	if not u.moving() or u.crouched or game.cover_t > 0.0 or u.disguised: return false
 	var d := position.distance_to(u.position)
 	return d < (6.0 if u.run else 2.5) and game.los(eye(), u.chest(), true)
 
@@ -368,7 +373,19 @@ func _enemy_ai(dt: float) -> void:
 		if sees(u) or hears(u):
 			var d := position.distance_to(u.position)
 			if d < best: best = d; seen = u
+	# chatting with Velvet: stand still, face her, don't patrol
+	if distracted_t > 0.0 and state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH] and distract_by != null:
+		distracted_t -= dt
+		stop(); face(distract_by.position)
+		if distracted_t <= 0.0:
+			distract_by = null
+			if marker: marker.text = ""
+		else:
+			if marker: marker.text = "chatting"; marker.modulate = Color(1, 0.8, 0.9)
 	if seen:
+		if seen.disguised and key == "officer":
+			seen.disguised = false
+			game.disguise_blown(self, seen)
 		last_seen = seen.position
 		if state == S.ALERT:
 			suspicion = 1.0
@@ -515,6 +532,7 @@ func go_down(by_gunfire := false) -> void:
 
 # ------------------------------------------------------------------ crew brain
 func _crew_ai(dt: float) -> void:
+	if disguised: return   # Velvet keeps her cover: no shouting, no shooting on her own
 	if not can_act() or state == S.ACTION: return
 	# fire discipline (SWAT rules): fire only on contractors who are engaging; order everyone else down
 	var threat: Unit = null; var best := 1e9

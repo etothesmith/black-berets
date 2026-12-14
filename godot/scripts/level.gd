@@ -12,6 +12,7 @@ var harbor: Harbor
 var builder        # the mission builder (harbor, chicago, railyard): charge_center, wreck(), tick()
 var chicago: Chicago
 var railyard: Railyard
+var harlem: Harlem
 const WALL_H := 3.0
 
 var grid := AStarGrid2D.new()
@@ -30,6 +31,8 @@ func build() -> void:
 		ORIGIN = Vector2(-14.0, -14.0); SIZE = Vector2i(220, 120)
 	if Campaign.current == 4:
 		ORIGIN = Vector2(-14.0, -10.0); SIZE = Vector2i(264, 110)
+	if Campaign.current == 5:
+		ORIGIN = Vector2(-14.0, -10.0); SIZE = Vector2i(208, 110)
 	grid.region = Rect2i(0, 0, SIZE.x, SIZE.y)
 	grid.cell_size = Vector2(1, 1)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -39,6 +42,10 @@ func build() -> void:
 	if Campaign.current == 2:
 		dress = Dressing.new(self)
 		harbor = Harbor.new(self); builder = harbor; harbor.build()
+		return
+	if Campaign.current == 5:
+		dress = Dressing.new(self)
+		harlem = Harlem.new(self); builder = harlem; harlem.build()
 		return
 	if Campaign.current == 4:
 		dress = Dressing.new(self)
@@ -573,6 +580,7 @@ func _process(dt: float) -> void:
 	if harbor: harbor.tick(dt, get_parent())
 	if chicago: chicago.tick(dt, get_parent())
 	if railyard: railyard.tick(dt, get_parent())
+	if harlem: harlem.tick(dt, get_parent())
 
 func _m_color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal
