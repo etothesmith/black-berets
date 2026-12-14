@@ -71,7 +71,7 @@ func build() -> void:
 	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -528; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
 	root.add_child(tac_buttons)
 	var mb := _btn("MENU", func(): toggle_pause(), 110, 58, Color(0.08, 0.08, 0.1, 0.85))
-	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(640, -82); root.add_child(mb)
+	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(770 if Campaign.m().get("crew", []).size() >= 5 else 640, -82); root.add_child(mb)
 	plan_btn = _btn("PLAN", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
 	tac_buttons.add_child(plan_btn)
 	ability_btn = _btn("ABILITY", func(): game.use_ability(), 170, 64, Color(0.35, 0.25, 0.05, 0.92))
@@ -149,7 +149,7 @@ func set_view(v: String) -> void:
 	squad_box.visible = true
 
 func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
-	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {0: "WEST OAKLAND · SPRING 1969", 1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970", 6: "BROOKLYN · MAR 1970"}.get(Campaign.current, "")]
+	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {0: "WEST OAKLAND · SPRING 1969", 1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970", 6: "BROOKLYN · MAR 1970", 7: "ALGIERS · OCT 1970"}.get(Campaign.current, "")]
 	for l in lines:
 		if l[1] == "—": continue
 		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])
@@ -297,6 +297,9 @@ func show_end(win: bool, rows: Array, score: int) -> void:
 	if win and Campaign.has_next():
 		var nx := _btn("NEXT MISSION", func(): Campaign.current += 1; game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95))
 		row.add_child(nx)
+	elif win and not Campaign.has_next():
+		var ep := _btn("EPILOGUE", func(): story(Campaign.EPILOGUE, func(): stamp("BLACK BERETS · SURVIVAL PENDING REVOLUTION")), 320, 70, Color(0.45, 0.12, 0.08, 0.95))
+		row.add_child(ep)
 
 
 ## Big centred stamp for SWAT beats ("LOBBY — CLEAR").

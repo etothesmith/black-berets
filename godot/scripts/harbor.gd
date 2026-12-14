@@ -75,6 +75,11 @@ func _ground_and_water() -> void:
 	for x in range(-8, 120, 4):
 		lv.box(Vector3(x, -0.4, 30.05), Vector3(0.5, 0.8, 0.25), M.rubber, false, false)
 	lv.block_rect(-10, 30, 120, 68)
+	_water_plane(Vector3(55, -0.55, 72), Vector2(260, 120))
+	# seawall face so the water edge has depth
+	lv.box(Vector3(55, -0.3, 30.1), Vector3(130, 0.7, 0.2), lv.mats.concrete, false, false)
+
+func _water_plane(center: Vector3, size: Vector2) -> void:
 	water_mat = ShaderMaterial.new(); var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
@@ -99,10 +104,8 @@ void fragment() {
 }
 """
 	water_mat.shader = sh
-	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(260, 120); pm.subdivide_width = 2; pm.subdivide_depth = 2
-	mi.mesh = pm; mi.material_override = water_mat; mi.position = Vector3(55, -0.55, 72); lv.add_child(mi)
-	# seawall face so the water edge has depth
-	lv.box(Vector3(55, -0.3, 30.1), Vector3(130, 0.7, 0.2), lv.mats.concrete, false, false)
+	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = size; pm.subdivide_width = 2; pm.subdivide_depth = 2
+	mi.mesh = pm; mi.material_override = water_mat; mi.position = center; lv.add_child(mi)
 
 # ---------------------------------------------------------------- warehouse 7
 func _warehouse() -> void:

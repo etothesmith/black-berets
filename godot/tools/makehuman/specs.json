@@ -1,0 +1,144 @@
+{
+ "hawk": {
+  "gender": 1,
+  "muscle": 0.66,
+  "weight": 0.45,
+  "age": 0.53,
+  "race": {
+   "african": 1
+  }
+ },
+ "ghost": {
+  "gender": 0,
+  "muscle": 0.55,
+  "weight": 0.4,
+  "race": {
+   "african": 1
+  }
+ },
+ "sparks": {
+  "gender": 1,
+  "muscle": 0.72,
+  "weight": 0.78,
+  "race": {
+   "african": 1
+  }
+ },
+ "drift": {
+  "gender": 1,
+  "muscle": 0.6,
+  "weight": 0.3,
+  "age": 0.53,
+  "race": {
+   "african": 1
+  }
+ },
+ "veil": {
+  "gender": 0,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "age": 0.53,
+  "race": {
+   "african": 0.8,
+   "caucasian": 0.2
+  }
+ },
+ "wren": {
+  "gender": 0,
+  "muscle": 0.5,
+  "weight": 0.45,
+  "race": {
+   "african": 1
+  }
+ },
+ "guard": {
+  "gender": 1,
+  "muscle": 0.6,
+  "weight": 0.5,
+  "age": 0.53,
+  "race": {
+   "caucasian": 1
+  }
+ },
+ "officer": {
+  "gender": 1,
+  "muscle": 0.5,
+  "weight": 0.55,
+  "age": 0.62,
+  "race": {
+   "caucasian": 1
+  }
+ },
+ "police": {
+  "gender": 1,
+  "muscle": 0.55,
+  "weight": 0.55,
+  "age": 0.53,
+  "race": {
+   "caucasian": 1
+  }
+ },
+ "veil_uniform": {
+  "gender": 0,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "age": 0.53,
+  "race": {
+   "african": 0.8,
+   "caucasian": 0.2
+  }
+ },
+ "general": {
+  "gender": 1,
+  "muscle": 0.5,
+  "weight": 0.85,
+  "age": 0.74,
+  "race": {
+   "caucasian": 1
+  }
+ },
+ "scientist": {
+  "gender": 1,
+  "muscle": 0.3,
+  "weight": 0.2,
+  "age": 0.62,
+  "race": {
+   "caucasian": 1
+  }
+ },
+ "civ1": {
+  "gender": 0,
+  "muscle": 0.4,
+  "weight": 0.68,
+  "age": 0.8,
+  "race": {
+   "african": 1
+  }
+ },
+ "civ2": {
+  "gender": 1,
+  "muscle": 0.55,
+  "weight": 0.35,
+  "race": {
+   "african": 1
+  }
+ },
+ "civ3": {
+  "gender": 1,
+  "muscle": 0.5,
+  "weight": 0.55,
+  "age": 0.73,
+  "race": {
+   "african": 1
+  }
+ },
+ "overlord": {
+  "gender": 0,
+  "muscle": 0.55,
+  "weight": 0.5,
+  "age": 0.68,
+  "race": {
+   "african": 1
+  }
+ }
+}

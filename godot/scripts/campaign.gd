@@ -20,6 +20,8 @@ const CHAPTERS := {
 		["res://assets/ui/mission_m1.jpg", "CAPTAIN: \"You're contractors. I'm paying you to bring back tapes and neighbors, not bodies. Understood?\""]],
 	2: [["res://assets/ui/ch_m2.jpg", "The tapes named a supervisor — Kline — and a freighter. Before dawn the crew rows a borrowed skiff into the Port of Los Angeles."],
 		["res://assets/ui/mission_m2.jpg", "Otis: \"Medicine for a clinic. That's what we're stealing back? ...Huh. Feels different than I figured.\""]],
+	7: [["res://assets/ui/ch_m7.jpg", "Algiers, October 1970. The Party's new International Section has opened its embassy here. Two nights ago Cyrus Vale's men took its doctor — Nia Rhodes, the Captain's daughter — to an old fort on the point."],
+		["res://assets/ui/mission_m7.jpg", "CAPTAIN (on the radio, steady): \"All five of you. Bring my daughter home, bring me Vale breathing, and bring me his books. Then we're done — Black Berets.\""]],
 	6: [["res://assets/ui/ch_m6.jpg", "Brooklyn, March 1970. Sutter's evidence file named a ship: the MV Meridian, loading at Pier 9 in Red Hook — HALBERD guns and men, bound for Algiers."],
 		["res://assets/ui/mission_m6.jpg", "TIDE (new on the crew, checking his tanks in the rain): \"Y'all walk. I'll take the water. Tide always wins.\""]],
 	5: [["res://assets/ui/ch_m5.jpg", "New York, February 1970. On a Harlem rooftop, Otis tests the radio while Deacon and Sol watch Lenox Avenue."],
@@ -154,7 +156,7 @@ const MISSIONS := {
 		"charge_fail": "Counterfeit press still running",
 		"exfil": "Back down Lenox to the west corner",
 		"reinf": "A HALBERD car tears up Lenox Avenue!",
-		"history": "[b]History file · The Black Panther newspaper and the Panther 21.[/b] The Party's weekly, [i]The Black Panther[/i], reached a circulation in the hundreds of thousands, with art by Minister of Culture Emory Douglas. COINTELPRO forged letters and fake materials to set Party leaders against one another. In New York, 21 Panthers were arrested in April 1969 on conspiracy charges; after one of the longest trials in state history, the jury acquitted all of them in May 1971, in under an hour of deliberation.",
+		"history": "[b]History file · The Black Panther newspaper and the Panther 21.[/b] The Party's weekly, [i]The Black Panther[/i], reached a circulation in the hundreds of thousands, with art by Minister of Culture Emory Douglas. COINTELPRO forged letters and fake materials to set Party leaders against one another. In New York, 21 Party members were indicted on conspiracy charges in April 1969. Thirteen went to trial in what was then the longest trial in New York state history, and in May 1971 the jury acquitted all thirteen on every charge after a short deliberation.",
 	},
 	6: {
 		"title": "Red Hook Docks",
@@ -180,7 +182,42 @@ const MISSIONS := {
 		"reinf": "A HALBERD truck skids onto the pier!",
 		"history": "[b]History file · The Black Panther newspaper and Emory Douglas.[/b] The Party published its own weekly paper, [i]The Black Panther[/i], from 1967 to 1980; from 1968 to 1971 it was the most widely read Black newspaper in the United States. Estimates of its peak weekly circulation run from about 139,000 to several hundred thousand copies. Its art director, Minister of Culture Emory Douglas, drew the bold woodcut-style images on its pages and back covers that became some of the most recognized protest art of the era.",
 	},
+	7: {
+		"title": "Embassy of the Revolution",
+		"place": "Algiers  ·  October 1970  ·  1:30 AM  ·  Full moon",
+		"brief_bg": "res://assets/ui/mission_m7.jpg",
+		"crew": [["hawk", "Deacon"], ["ghost", "Sol"], ["sparks", "Otis"], ["drift", "Tide"], ["veil_uniform", "Velvet"]],
+		"captain": "Vale's fort is lit like a stage. Otis, kill the generator and that searchlight dies with it. Then find my daughter. Vale comes out alive — the world needs to hear him.",
+		"story": "HALBERD's founder [b]Cyrus Vale[/b] has followed the Party to [b]Algiers[/b], where its new International Section has just opened an embassy. To force it out, his men took the clinic's doctor — [b]Nia Rhodes[/b], the Captain's daughter — and hold her in the cell block of an old Ottoman fort on the point. A searchlight on the keep sweeps the courtyard. All five Black Berets go in: through the main gate, over the moonlit water, or in a stolen uniform.",
+		"goals": "Otis: cut the fort's power · Free Dr. Nia Rhodes (cell block — locked) · Capture Cyrus Vale alive · Take Vale's ledgers · Out by the motorboat at the jetty",
+		"pickup": "Take Vale's ledgers (his study)",
+		"pickup_short": "Take the ledgers",
+		"pickup_got": "Every payment CROSSWIRE ever made. Every name. This is the whole war, on paper.",
+		"pickup_score": "Vale's ledgers taken",
+		"hostages": "Free Dr. Nia Rhodes",
+		"hostage_score": "Nia brought home",
+		"vip": "Capture Cyrus Vale — alive",
+		"charge_obj": "Cut the fort's power (Otis — generator shed)",
+		"charge_required": true,
+		"charge_marker": "GENERATOR\n(Otis: plant charge)",
+		"charge_menu": "Otis: kill the generator",
+		"charge_quip": "Lights out, Mr. Vale. Motown's got a song about this.",
+		"charge_stamp": "THE FORT GOES DARK",
+		"charge_done": "Fort's power cut",
+		"charge_fail": "The fort still has power",
+		"exfil": "To the motorboat at the jetty (through the sea postern)",
+		"reinf": "HALBERD trucks climb the road from the Casbah!",
+		"history": "[b]History file · The International Section in Algiers.[/b] In July 1969 Party members came to Algiers for the First Pan-African Cultural Festival. In 1970 the Algerian government recognized the Party as a liberation movement, with a monthly stipend, and that September Eldridge and Kathleen Cleaver formally opened the Party's International Section in a villa formerly used by the National Liberation Front of South Vietnam. Kathleen Cleaver called it an \"embassy of the American revolution.\" Relations with the Algerian government later soured, and by 1972 most of the section had left for France.",
+	},
 }
+
+const EPILOGUE := [
+	["res://assets/ui/mission_m7.jpg", "Vale's ledgers went to every newspaper that would print them. HALBERD and Project CROSSWIRE are fiction. The war they stand for was not."],
+	["res://assets/ui/pro_office.jpg", "WHAT REALLY HAPPENED · In March 1971, activists broke into an FBI field office in Media, Pennsylvania, and mailed its files to the press. They revealed COINTELPRO, the FBI's secret campaign against the Black Panther Party and other movements."],
+	["res://assets/ui/ch_m5.jpg", "In May 1971, a New York jury acquitted all thirteen Panther 21 defendants who stood trial, on every charge. In 1976, the Senate's Church Committee reported on COINTELPRO's operations against the Party."],
+	["res://assets/ui/pro_breakfast.jpg", "The Free Breakfast for Children program fed tens of thousands of children. The Party's sickle cell testing campaign helped push the National Sickle Cell Anemia Control Act into law in 1972."],
+	["res://assets/ui/epilogue.jpg", "Back in Oakland, Deacon slid his last envelope across the Captain's table. \"Put it toward the clinic.\" She smiled. \"Welcome home, Black Berets.\""],
+]
 
 static func m() -> Dictionary:
 	return MISSIONS[current]

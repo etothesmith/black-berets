@@ -226,6 +226,7 @@ func _ready() -> void:
 	if "m4" in OS.get_cmdline_user_args(): Campaign.current = 4
 	if "m5" in OS.get_cmdline_user_args(): Campaign.current = 5
 	if "m6" in OS.get_cmdline_user_args(): Campaign.current = 6
+	if "m7" in OS.get_cmdline_user_args(): Campaign.current = 7
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
@@ -253,7 +254,7 @@ func _ready() -> void:
 		enemies.append(u)
 	for h in level.spawns.hostages:
 		var u := _spawn("civ", h[0], h[1], randf() * TAU)
-		u.state = Unit.S.HOSTAGE; u.nick = "Mrs. Harris" if h[0] == "civ1" else "Mr. Booker"; civs.append(u)
+		u.state = Unit.S.HOSTAGE; u.nick = {"civ1": "Mrs. Harris", "wren": "Dr. Nia Rhodes"}.get(h[0], "Mr. Booker"); civs.append(u)
 	_make_tapes()
 	for bp in level.spawns.get("bombs", []): _make_bomb(bp)
 	bomb_timer = level.spawns.get("timer", 0.0)
@@ -299,6 +300,8 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m0.gd").new())
 		if a == "autoplay_m6":
 			add_child(load("res://scripts/autoplay_m6.gd").new())
+		if a == "autoplay_m7":
+			add_child(load("res://scripts/autoplay_m7.gd").new())
 		if a == "autoplay_m5":
 			add_child(load("res://scripts/autoplay_m5.gd").new())
 		if a == "autoplay_m4":
@@ -309,6 +312,8 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m2.gd").new())
 		if a == "storytest":
 			get_tree().create_timer(0.5).timeout.connect(func(): hud.story(Campaign.PROLOGUE, func(): pass))
+		if a == "epiloguetest":
+			get_tree().create_timer(0.5).timeout.connect(func(): hud.story(Campaign.EPILOGUE.slice(4), func(): pass))
 		if a == "chaptertest":
 			get_tree().create_timer(0.5).timeout.connect(func(): hud.story(Campaign.CHAPTERS[3], func(): pass))
 		if a == "abiltest2":
@@ -511,7 +516,8 @@ func order_free(u: Unit, h: Unit) -> void:
 			u.do_action("Interact", 1.2, func():
 				h.state = Unit.S.FREED
 				Sfx.ui("ui_confirm", -6.0)
-				msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
+				if h.key == "wren": msg_civ(h, "Mama sent you? ...Of course she did. Get me out of here — I've got patients.")
+				else: msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
 				_update_objectives()))
 
 # ------------------------------------------------------------------ firebombs (mission 3)
@@ -662,7 +668,15 @@ func _blow_fuel() -> void:
 
 func order_tapes(u: Unit) -> void:
 	u.order_lock = 999.0
-	u.move_to(level.nearest_walkable(tapes_node.position + Vector3(0, 0, -1.0)), false, func():
+	# stand on the side of the desk the crew member comes from (behind it may be a wall)
+	var tp := Vector3(tapes_node.position.x, 0, tapes_node.position.z)
+	var side := (Vector3(u.position.x, 0, u.position.z) - tp)
+	side = side.normalized() if side.length() > 0.1 else Vector3(0, 0, -1)
+	var best := level.nearest_walkable(tp + side * 1.0)
+	for off in [side * 1.0, Vector3(0, 0, -1.0), Vector3(0, 0, 1.0), Vector3(-1.0, 0, 0), Vector3(1.0, 0, 0)]:
+		var q: Vector3 = tp + off
+		if level.walkable(q): best = q; break
+	u.move_to(best, false, func():
 		if not tapes_taken and u.position.distance_to(tapes_node.position) < 2.2:
 			u.face(tapes_node.position)
 			u.do_action("PickUp_Table", 1.4, func():
@@ -978,7 +992,7 @@ func _end(win: bool) -> void:
 	var score := 0
 	var rows := []
 	rows.append([Campaign.m().pickup_score, 25 if tapes_taken else 0])
-	if civs.size() > 0: rows.append(["Neighbors rescued (%d)" % hostages_safe, hostages_safe * 20])
+	if civs.size() > 0: rows.append([Campaign.m().get("hostage_score", "Neighbors rescued") + " (%d)" % hostages_safe, hostages_safe * 20])
 	if vip:
 		var vn: String = vip.nick
 		var vk := "arrested" if (vip.state == Unit.S.RESTRAINED or vip.get_meta("tied", false)) else ("shot" if vip.down_lethal else ("knocked out" if vip.state == Unit.S.DOWN else "got away"))

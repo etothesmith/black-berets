@@ -15,6 +15,7 @@ var railyard: Railyard
 var harlem: Harlem
 var lumberyard: Lumberyard
 var redhook: RedHook
+var algiers: Algiers
 var swim_rects: Array = []     # Rect2 (x,z) water that Tide can swim
 var sgrid: AStarGrid2D         # the grid as a swimmer sees it (water open)
 const WALL_H := 3.0
@@ -35,6 +36,8 @@ func build() -> void:
 		ORIGIN = Vector2(-14.0, -14.0); SIZE = Vector2i(220, 120)
 	if Campaign.current == 4:
 		ORIGIN = Vector2(-14.0, -10.0); SIZE = Vector2i(264, 110)
+	if Campaign.current == 7:
+		ORIGIN = Vector2(-10.0, -12.0); SIZE = Vector2i(260, 164)
 	if Campaign.current == 6:
 		ORIGIN = Vector2(-10.0, -12.0); SIZE = Vector2i(260, 160)
 	if Campaign.current == 0:
@@ -50,6 +53,10 @@ func build() -> void:
 	if Campaign.current == 2:
 		dress = Dressing.new(self)
 		harbor = Harbor.new(self); builder = harbor; harbor.build()
+		return
+	if Campaign.current == 7:
+		dress = Dressing.new(self)
+		algiers = Algiers.new(self); builder = algiers; algiers.build()
 		return
 	if Campaign.current == 6:
 		dress = Dressing.new(self)
@@ -620,6 +627,7 @@ func _process(dt: float) -> void:
 	if railyard: railyard.tick(dt, get_parent())
 	if harlem: harlem.tick(dt, get_parent())
 	if lumberyard: lumberyard.tick(dt, get_parent())
+	if algiers: algiers.tick(dt, get_parent())
 
 func _m_color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal
