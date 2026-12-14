@@ -9,6 +9,7 @@ const CELL := 0.5
 var ORIGIN := Vector2(-8.0, -16.0)
 var SIZE := Vector2i(156, 116)          # 78 m x 58 m (mission 1)
 var harbor: Harbor
+var chicago: Chicago
 const WALL_H := 3.0
 
 var grid := AStarGrid2D.new()
@@ -23,6 +24,8 @@ var dress: Dressing
 func build() -> void:
 	if Campaign.current == 2:
 		ORIGIN = Vector2(-10.0, -12.0); SIZE = Vector2i(260, 160)
+	if Campaign.current == 3:
+		ORIGIN = Vector2(-14.0, -14.0); SIZE = Vector2i(220, 120)
 	grid.region = Rect2i(0, 0, SIZE.x, SIZE.y)
 	grid.cell_size = Vector2(1, 1)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -32,6 +35,10 @@ func build() -> void:
 	if Campaign.current == 2:
 		dress = Dressing.new(self)
 		harbor = Harbor.new(self); harbor.build()
+		return
+	if Campaign.current == 3:
+		dress = Dressing.new(self)
+		chicago = Chicago.new(self); chicago.build()
 		return
 	_environment()
 	_street()
@@ -556,6 +563,7 @@ func _spawns() -> void:
 func _process(dt: float) -> void:
 	if dress: dress.tick(dt)
 	if harbor: harbor.tick(dt, get_parent())
+	if chicago: chicago.tick(dt, get_parent())
 
 func _m_color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal

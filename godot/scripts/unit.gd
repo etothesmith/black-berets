@@ -278,7 +278,7 @@ func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
 	return game.los(eye(), u.chest())
 
 func hears(u: Unit) -> bool:
-	if not u.moving() or u.crouched: return false
+	if not u.moving() or u.crouched or game.cover_t > 0.0: return false
 	var d := position.distance_to(u.position)
 	return d < (6.0 if u.run else 2.5) and game.los(eye(), u.chest(), true)
 

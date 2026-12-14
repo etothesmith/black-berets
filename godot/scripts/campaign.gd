@@ -38,6 +38,24 @@ const MISSIONS := {
 		"reinf": "A HALBERD truck roars through the harbor gate!",
 		"history": "[b]History file · Free clinics and sickle cell.[/b] The Party ran free People's Free Medical Clinics in more than a dozen cities. In 1971 it launched a national campaign to test Black Americans for sickle cell anemia — a disease the medical establishment had long neglected — screening hundreds of thousands of people. The pressure helped pass the National Sickle Cell Anemia Control Act in 1972.",
 	},
+	3: {
+		"title": "Breakfast at Dawn",
+		"place": "South Side, Chicago  ·  December 1969  ·  6:53 AM",
+		"brief_bg": "res://assets/ui/mission_m3.jpg",
+		"captain": "Two firebombs in Mount Zion — the church kitchen and the boiler room next door. They're set for seven, when the kids line up. Seven minutes. Move.",
+		"story": "Every morning at seven, [b]Mount Zion Baptist[/b] on 43rd Street feeds sixty children through the Party's Free Breakfast program. Last night HALBERD planted [b]two firebombs[/b] — one in the church kitchen, one on the gas line in the community center's boiler room. A handler walks the alley with a [b]guard dog[/b] that can smell you in the dark. The El rumbles overhead; when a train passes, nobody hears a thing.",
+		"goals": "Defuse both firebombs before 7:00 · Neutralize HALBERD · BONUS: find the informant's envelope (pastor's office) · Toss the dog a treat instead of fighting it",
+		"pickup": "BONUS: the informant's envelope (pastor's office)",
+		"pickup_short": "Take the envelope",
+		"pickup_got": "Three hundred dollars. Same as our first job paid. Somebody in the chapter took this.",
+		"pickup_score": "Informant's envelope found",
+		"pickup_bonus": true,
+		"bombs": "Defuse the firebombs",
+		"exfil": "Breakfast is safe",
+		"win_on_ready": true,
+		"reinf": "A HALBERD car skids onto 43rd Street!",
+		"history": "[b]History file · Free Breakfast and the Rainbow Coalition.[/b] The Party's Free Breakfast for Children program began at St. Augustine's Church in Oakland in January 1969 and spread to dozens of cities, feeding tens of thousands of children before school. In Chicago, chairman Fred Hampton built the original Rainbow Coalition, uniting the Panthers with the Young Lords and the Young Patriots across racial lines. On December 4, 1969, Chicago police killed Hampton, 21, in a predawn raid on his apartment; the FBI's informant inside the chapter had supplied the floor plan.",
+	},
 }
 
 static func m() -> Dictionary:

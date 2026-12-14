@@ -260,7 +260,8 @@ func tick(dt: float) -> void:
 var _rain: CPUParticles3D
 var _splash: CPUParticles3D
 var _streaks: Array = []   # [mesh_instance, light_pos]
-const NO_RAIN := "vec4(22.0, 10.0, 46.0, 30.0)"  # Sutter Printing, open-topped for the camera
+const NO_RAIN := Vector4(22.0, 10.0, 46.0, 30.0)  # Sutter Printing, open-topped for the camera
+var _holes: Array = [NO_RAIN]
 
 func _rain_mat(col: Color, extra := "") -> ShaderMaterial:
 	var sh := Shader.new()
@@ -268,21 +269,25 @@ func _rain_mat(col: Color, extra := "") -> ShaderMaterial:
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 uniform vec4 col : source_color;
-uniform vec4 hole = %s;
+uniform vec4 hole;
+uniform vec4 hole2;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	if (wp.x > hole.x && wp.x < hole.z && wp.z > hole.y && wp.z < hole.w && wp.y < 4.6) discard;
+	if (wp.x > hole2.x && wp.x < hole2.z && wp.z > hole2.y && wp.z < hole2.w && wp.y < 4.6) discard;
 	%s
 	ALBEDO = col.rgb; ALPHA = col.a * COLOR.a;
 }
-""" % [NO_RAIN, extra]
+""" % [extra]
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("col", col)
+	m.set_shader_parameter("hole", _holes[0]); m.set_shader_parameter("hole2", _holes[1] if _holes.size() > 1 else Vector4(0, 0, 0, 0))
 	return m
 
 ## Light December rain around the camera, splashes on the ground, glossy wet street,
 ## and lamps/neon smeared into long reflections on the asphalt.
-func rain() -> void:
+func rain(holes: Array = []) -> void:
+	if holes.size() > 0: _holes = holes
 	_rain = CPUParticles3D.new(); _rain.amount = 1600 if Gfx.high() else 650; _rain.lifetime = 0.75; _rain.local_coords = false
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _rain.emission_box_extents = Vector3(17, 0.5, 17)
 	_rain.direction = Vector3(0.12, -1, 0.05); _rain.spread = 2.0; _rain.gravity = Vector3.ZERO

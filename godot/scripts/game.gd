@@ -40,6 +40,15 @@ var charges := 2
 var vip: Unit = null
 var fuel_blown := false
 var charge_marker: Label3D
+var bombs: Array = []        # [{node, pos, defused, light}]
+var bomb_timer := 0.0
+var dogs: Array = []
+var treats := 3
+var bombs_blown := false
+var cover_t := 0.0           # a passing train drowns out noise
+func noise_cover(t: float) -> void:
+	cover_t = max(cover_t, t)
+	if started: hud.say("", "The El thunders overhead — nobody can hear a thing for a few seconds.", 2.5, Color(0.7, 0.9, 0.75))
 var alarm_raised := false
 var alarm_runner: Unit
 var heat := 0.0
@@ -56,6 +65,7 @@ var _rooms_announced := {}
 
 func _ready() -> void:
 	if "m2" in OS.get_cmdline_user_args(): Campaign.current = 2
+	if "m3" in OS.get_cmdline_user_args(): Campaign.current = 3
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
@@ -82,6 +92,10 @@ func _ready() -> void:
 		var u := _spawn("civ", h[0], h[1], randf() * TAU)
 		u.state = Unit.S.HOSTAGE; u.nick = "Mrs. Harris" if h[0] == "civ1" else "Mr. Booker"; civs.append(u)
 	_make_tapes()
+	for bp in level.spawns.get("bombs", []): _make_bomb(bp)
+	bomb_timer = level.spawns.get("timer", 0.0)
+	for dg in level.spawns.get("dogs", []):
+		var d = Dog.new(); add_child(d); d.setup(self, level, dg[0], dg[1]); dogs.append(d)
 	if level.harbor:
 		charge_marker = Label3D.new(); charge_marker.text = "⚠ FUEL DUMP\n(Otis: plant charge)"; charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
 		charge_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; charge_marker.modulate = Color(1, 0.75, 0.3); charge_marker.outline_size = 10
@@ -104,6 +118,10 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "autoplay_m3":
+			add_child(load("res://scripts/autoplay_m3.gd").new())
+		if a == "autoplay_m2":
+			add_child(load("res://scripts/autoplay_m2.gd").new())
 		if a == "fueltest":
 			get_tree().create_timer(1.5).timeout.connect(_blow_fuel)
 		if a == "plandemo":
@@ -263,6 +281,73 @@ func order_free(u: Unit, h: Unit) -> void:
 				Sfx.ui("ui_confirm", -6.0)
 				msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
 				_update_objectives()))
+
+# ------------------------------------------------------------------ firebombs (mission 3)
+func _make_bomb(p: Vector3) -> void:
+	var n := Node3D.new(); n.position = p; add_child(n)
+	var can := StandardMaterial3D.new(); can.albedo_color = Color(0.55, 0.12, 0.08); can.metallic = 0.4; can.roughness = 0.5
+	for k in 3:
+		var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.11; cm.bottom_radius = 0.11; cm.height = 0.4
+		c.mesh = cm; c.material_override = can; c.position = Vector3(k * 0.23 - 0.23, 0.2, 0); n.add_child(c)
+	var clock := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.22, 0.16, 0.06); clock.mesh = bm
+	var cmat := StandardMaterial3D.new(); cmat.albedo_color = Color(0.9, 0.88, 0.8); clock.material_override = cmat; clock.position = Vector3(0, 0.3, 0.14); n.add_child(clock)
+	var lm := StandardMaterial3D.new(); lm.albedo_color = Color(1, 0.1, 0.05); lm.emission_enabled = true; lm.emission = Color(1, 0.1, 0.05); lm.emission_energy_multiplier = 3.0
+	var led := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.03; sm.height = 0.06; led.mesh = sm; led.material_override = lm; led.position = Vector3(0.12, 0.42, 0.1); n.add_child(led)
+	var l := OmniLight3D.new(); l.light_color = Color(1, 0.15, 0.1); l.light_energy = 0.8; l.omni_range = 2.2; l.position.y = 0.5; n.add_child(l)
+	var tag := Label3D.new(); tag.text = "FIREBOMB"; tag.font_size = 40; tag.pixel_size = 0.006; tag.position.y = 1.1
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.no_depth_test = true; tag.modulate = Color(1, 0.35, 0.25); tag.outline_size = 10; n.add_child(tag)
+	var hiss := AudioStreamPlayer3D.new(); var st: AudioStreamOggVorbis = load("res://assets/sfx/fuse_hiss.ogg")
+	if st: st.loop = true
+	hiss.stream = st; hiss.volume_db = -14.0; hiss.unit_size = 2.0; hiss.max_distance = 14.0; n.add_child(hiss)
+	bombs.append({"node": n, "pos": p, "defused": false, "led": lm, "light": l, "tag": tag, "hiss": hiss})
+
+func bombs_left() -> int:
+	return bombs.filter(func(b): return not b.defused).size()
+
+func order_defuse(u: Unit, b: Dictionary) -> void:
+	u.order_lock = 999.0
+	var otis: bool = u.nick == "Otis"
+	msg_crew(u, "Cut the red one? There's never a red one." if otis else "Easy... easy...")
+	u.move_to(level.nearest_walkable(b.pos + Vector3(0, 0, 1.0)), false, func():
+		if b.defused or u.position.distance_to(b.pos) > 2.6: return
+		u.face(b.pos)
+		u.do_action("Fixing_Kneeling", 2.5 if otis else 5.0, func():
+			b.defused = true
+			(b.led as StandardMaterial3D).emission = Color(0.2, 1.0, 0.3); (b.light as OmniLight3D).light_color = Color(0.2, 1.0, 0.3)
+			(b.tag as Label3D).text = "SAFE"; (b.tag as Label3D).modulate = Color(0.4, 1.0, 0.5)
+			(b.hiss as AudioStreamPlayer3D).stop()
+			Sfx.ui("vo_objective_achieved", -2.0)
+			hud.stamp("FIREBOMB DEFUSED  (%d LEFT)" % bombs_left() if bombs_left() > 0 else "BOTH FIREBOMBS DEFUSED")
+			msg_crew(u, "Wires out. That's one." if bombs_left() > 0 else "That's both. The kids eat today.")
+			_update_objectives()))
+
+func _bombs_go_off() -> void:
+	for b in bombs:
+		if b.defused: continue
+		var fl := OmniLight3D.new(); fl.light_color = Color(1, 0.5, 0.15); fl.light_energy = 10.0; fl.omni_range = 18.0; fl.position = b.pos + Vector3(0, 1, 0); add_child(fl)
+		Sfx.at("breach", b.pos, 12.0, 0.0)
+		(b.node as Node3D).visible = false
+	shake = 1.0; hud.flash_white(0.4)
+	hud.say("CAPTAIN", "...Seven o'clock. Mount Zion's burning. God help us.", 6.0)
+	get_tree().create_timer(2.5).timeout.connect(func(): _end(false))
+
+func order_treat(u: Unit, d: Dog) -> void:
+	if treats <= 0:
+		msg_crew(u, "Out of treats."); return
+	u.order_lock = 999.0
+	var spot: Vector3 = level.nearest_walkable(d.position + (u.position - d.position).normalized() * 2.0)
+	var throw_from := func():
+		treats -= 1; _update_objectives()
+		u.face(spot); u.play_once("Interact", 0.1)
+		msg_crew(u, ["Here, boy. Good boy.", "Sit. Stay. Good dog.", "Even a HALBERD dog likes bacon."][treats % 3])
+		var meat := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.08; sm.height = 0.12; meat.mesh = sm
+		var mm := StandardMaterial3D.new(); mm.albedo_color = Color(0.55, 0.2, 0.15); meat.material_override = mm; add_child(meat)
+		var a: Vector3 = u.position + Vector3(0, 1.2, 0)
+		var tw := create_tween()
+		tw.tween_method(func(t: float): meat.position = a.lerp(spot, t) + Vector3(0, sin(t * PI) * 1.4, 0), 0.0, 1.0, 0.6)
+		tw.tween_callback(func(): d.treat(spot); get_tree().create_timer(20.0).timeout.connect(meat.queue_free))
+	if u.position.distance_to(d.position) < 10.0: throw_from.call()
+	else: u.move_to(level.nearest_walkable(d.position + (u.position - d.position).normalized() * 8.5), false, throw_from)
 
 func order_charge(u: Unit) -> void:
 	var spot: Vector3 = level.spawns.charge_spot
@@ -495,7 +580,7 @@ func shoot(a: Unit, b: Unit) -> void:
 		b.take_hit(dmg, a)
 	# gunfire is loud: everyone nearby wakes up
 	for e in enemies:
-		if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH] and e.position.distance_to(a.position) < 16.0:
+		if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH] and e.position.distance_to(a.position) < (4.0 if cover_t > 0.0 else 16.0):
 			e.go_alert(a.position, false)
 
 func _tracer(a: Vector3, b: Vector3, col: Color) -> void:
@@ -554,11 +639,16 @@ func _update_objectives() -> void:
 	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
 	var freed := civs.filter(func(c): return c.state in [Unit.S.FREED] or not c.visible).size()
 	var M := Campaign.m()
-	var lines := [[tapes_taken, M.pickup]]
+	var lines := []
+	if bombs.size() > 0:
+		var left := bomb_timer
+		lines.append([bombs_left() == 0, "%s (%d/%d) — 7:00 AM in %d:%02d" % [M.bombs, bombs.size() - bombs_left(), bombs.size(), int(left) / 60, int(left) % 60]])
+	lines.append([tapes_taken, M.pickup])
 	if civs.size() > 0: lines.append([freed >= civs.size(), "%s (%d/%d)" % [M.hostages, freed, civs.size()]])
 	if vip: lines.append([vip_done(), M.vip])
 	lines.append([neutral >= enemies.size(), "Neutralize HALBERD — arrests preferred (%d/%d)" % [neutral, enemies.size()]])
 	if M.has("bonus"): lines.append([fuel_blown, M.bonus])
+	if dogs.size() > 0: lines.append([false, "Dog treats: %d" % treats])
 	var ready := mission_ready()
 	lines.append([false, M.exfil if ready else "—"])
 	hud.set_objectives(lines, arrests, flashbangs, charges)
@@ -575,6 +665,20 @@ func _process(dt: float) -> void:
 	if reinf_t > 0.0:
 		reinf_t -= dt
 		if reinf_t <= 0.0: _reinforcements()
+	cover_t = max(0.0, cover_t - dt)
+	if bombs.size() > 0 and bombs_left() > 0:
+		var before := int(bomb_timer)
+		bomb_timer -= dt
+		if int(bomb_timer) != before: _update_objectives()
+		if bomb_timer <= 30.0 and int(bomb_timer) != before and int(bomb_timer) % 5 == 0: Sfx.ui("tick", -2.0)
+		if bomb_timer <= 0.0 and not bombs_blown: bombs_blown = true; _bombs_go_off(); bomb_timer = 0.0
+	if Campaign.m().get("win_on_ready", false):
+		if mission_ready() and not ended:
+			hud.stamp("7:00 AM — BREAKFAST IS SERVED")
+			ended = true
+			get_tree().create_timer(2.5).timeout.connect(func(): ended = false; _end(true))
+		hud.tick(dt)
+		return
 	# exfil
 	if mission_ready():
 		var ex: Rect2 = level.spawns.exfil
@@ -587,7 +691,8 @@ func vip_done() -> bool:
 	return vip == null or vip.state in [Unit.S.RESTRAINED, Unit.S.DOWN] or vip.get_meta("tied", false)
 
 func mission_ready() -> bool:
-	return tapes_taken and civs.all(func(c): return c.state != Unit.S.HOSTAGE) and vip_done()
+	var M := Campaign.m()
+	return (tapes_taken or M.get("pickup_bonus", false)) and civs.all(func(c): return c.state != Unit.S.HOSTAGE) and vip_done() and bombs_left() == 0
 
 func _reinforcements() -> void:
 	hud.say("", Campaign.m().reinf, 4.0)
@@ -610,6 +715,10 @@ func _end(win: bool) -> void:
 		var vs := "Kline arrested" if (vip.state == Unit.S.RESTRAINED or vip.get_meta("tied", false)) else ("Kline shot" if vip.down_lethal else ("Kline knocked out" if vip.state == Unit.S.DOWN else "Kline got away"))
 		rows.append([vs, {"Kline arrested": 30, "Kline knocked out": 18, "Kline shot": 4}.get(vs, 0)])
 	if level.harbor: rows.append(["Fuel dump destroyed" if fuel_blown else "Fuel dump intact", 20 if fuel_blown else 0])
+	if bombs.size() > 0:
+		rows.append(["Firebombs defused (%d/%d)" % [bombs.size() - bombs_left(), bombs.size()], (bombs.size() - bombs_left()) * 25])
+		if win: rows.append(["Time to spare (%d s)" % int(bomb_timer), int(bomb_timer / 10.0)])
+	if dogs.size() > 0: rows.append(["Dog never barked the alarm" if not alarm_raised else "—", 5 if not alarm_raised else 0])
 	rows.append(["Arrests (%d)" % arrests, arrests * 8])
 	rows.append(["Knocked out, not arrested (%d)" % max(0, neutral - arrests - incap), max(0, neutral - arrests - incap) * 3])
 	rows.append(["Shot (%d)" % incap, -incap * 4])
@@ -704,6 +813,17 @@ func _tap(sp: Vector2) -> void:
 		if d < bd: bd = d; best = u
 	if best:
 		_tap_unit(best, sp); return
+	# dogs and bombs
+	for d in dogs:
+		if not cam.is_position_behind(d.position) and cam.unproject_position(d.position + Vector3(0, 0.5, 0)).distance_to(sp) < 55 and not d.distracted():
+			var actor: Unit = _closest(selected.filter(func(c): return c.can_act()), d.position)
+			if actor: hud.menu(sp, [["Toss the dog a treat (%d left)" % treats, func(): order_treat(actor, d)]])
+			return
+	for b in bombs:
+		if not b.defused and not cam.is_position_behind(b.pos) and cam.unproject_position(b.pos).distance_to(sp) < 60:
+			var actor2: Unit = _closest(selected.filter(func(c): return c.can_act()), b.pos)
+			if actor2: hud.menu(sp, [["Defuse the firebomb" + (" (Otis: fast)" if actor2.nick == "Otis" else ""), func(): order_defuse(actor2, b)]])
+			return
 	# tapes
 	if not tapes_taken and not cam.is_position_behind(tapes_node.position) and cam.unproject_position(tapes_node.position).distance_to(sp) < 50:
 		hud.menu(sp, [[Campaign.m().pickup_short, func(): order_tapes(_closest(selected, tapes_node.position))]]); return
