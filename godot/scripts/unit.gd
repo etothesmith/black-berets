@@ -14,6 +14,9 @@ var hp := 100.0
 var state := S.IDLE
 var model: Node3D
 var carrying: Unit = null        # crew: the body on my shoulders
+var _wake: Array = []
+var _wake_t := 0.0
+var swimming := false            # Tide in the water: low, slow to spot, only the searchlight or a close look finds him
 var disguised := false           # Velvet in a HALBERD uniform: plain guards look right past her
 var distracted_t := 0.0          # a guard chatting with Velvet: eyes locked on her
 var distract_by: Unit = null
@@ -126,7 +129,7 @@ func _attach_gun(name: String) -> void:
 	gun.position = GUN_POS
 
 func _make_ring() -> void:
-	ring = MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.5; tm.rings = 24
+	ring = MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.45; tm.outer_radius = 0.5; tm.rings = 24
 	ring.mesh = tm; ring.scale = Vector3(1, 0.05, 1); ring.position.y = 0.04
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.3, 1.0, 0.45); m.emission_enabled = true; m.emission = Color(0.3, 1.0, 0.45); m.emission_energy_multiplier = 1.5
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -206,7 +209,7 @@ func play_once(anim: String, blend := 0.15, spd := 1.0) -> void:
 # ------------------------------------------------------------------ movement
 func move_to(p: Vector3, running := false, cb := Callable()) -> void:
 	_goal = p
-	path = level.find_path(position, p)
+	path = level.find_path(position, p, key == "drift")
 	path_i = 1 if path.size() > 1 else 0
 	if path.size() > 0 and path[path.size() - 1].distance_to(p) < 0.8:
 		path[path.size() - 1] = Vector3(p.x, 0, p.z)
@@ -281,6 +284,7 @@ func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
 	var d := to.length()
 	# a disguised Velvet passes — unless a supervisor gets a close look, or she's doing something no guard does
 	if u.disguised and u.carrying == null and not (key == "officer" and d < 4.5) and not (u.run and u.moving() and d < 8.0): return false
+	if u.swimming and d > 3.5: return false
 	var r := rng
 	if u.crouched: r *= 0.62
 	if game.is_dark(u.position): r *= 0.7
@@ -326,7 +330,36 @@ func _process(dt: float) -> void:
 	if cone and game.view == "tactics": _update_cone(dt)
 	elif cone: cone.visible = false
 
+## Two expanding ripple rings on the water around a swimmer, so the player can always find him.
+func _wake_tick(dt: float) -> void:
+	if _wake.is_empty():
+		for k in 2:
+			var mi := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.45; tm.outer_radius = 0.5; tm.rings = 24; tm.ring_segments = 6
+			mi.mesh = tm; mi.scale = Vector3(1, 0.04, 1)
+			var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(0.55, 0.85, 1.0, 0.5)
+			mi.material_override = m; mi.position.y = -0.5; add_child(mi); _wake.append(mi)
+	_wake_t += dt
+	for k in _wake.size():
+		var mi: MeshInstance3D = _wake[k]
+		mi.visible = swimming
+		if not swimming: continue
+		var ph := fmod(_wake_t * (0.9 if moving() else 0.55) + k * 0.5, 1.0)
+		var sc := 0.8 + ph * 1.6
+		mi.scale = Vector3(sc, 0.04, sc)
+		(mi.material_override as StandardMaterial3D).albedo_color.a = 0.42 * (1.0 - ph)
+
 func _animate() -> void:
+	if key == "drift" and level.sgrid != null:
+		var was := swimming
+		swimming = level.in_water(position) and state != S.DOWN
+		var dt := get_process_delta_time()
+		model.position.y += ((-0.5 if swimming else 0.0) - model.position.y) * (1.0 - exp(-7.0 * dt))
+		_wake_tick(dt)
+		if gun: gun.visible = not swimming
+		if swimming != was and swimming: Sfx.at("splash", position, -4.0)
+		if swimming and state in [S.IDLE, S.MOVE]:
+			play("Swim_Fwd" if moving() else "Swim_Idle", 0.25); return
 	match state:
 		S.ACTION, S.DOWN: return
 		S.COMPLY: play("Idle_No" if false else "Crouch_Idle", 0.25); return

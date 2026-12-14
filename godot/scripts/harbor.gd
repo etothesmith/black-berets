@@ -327,6 +327,9 @@ func _patrol_boat() -> void:
 	beam_cone.material_override = bm; beam_cone.position = Vector3(0, 0, -11); beam_cone.rotation.x = -PI / 2
 	beam.add_child(beam_cone)
 
+func _beam_aim(dirx: float, sweep: float) -> Vector3:
+	return Vector3(boat.position.x + sin(sweep) * 14.0 + dirx * 4.0, 0, 22.0 - cos(sweep) * 4.0)
+
 ## Boat runs the quay back and forth; the beam sweeps the apron. A crew member caught standing
 ## in the beam for ~1.3 s alerts the dock (HALBERD guards converge), then trips the alarm.
 func tick(dt: float, game) -> void:
@@ -340,7 +343,7 @@ func tick(dt: float, game) -> void:
 	boat.rotation = Vector3(sin(boat_t * 1.3) * 0.03, -PI / 2 * dirx, sin(boat_t * 1.1) * 0.02)
 	# beam: aimed at the apron, sweeping
 	var sweep := sin(boat_t * 0.55) * 0.75
-	var aim := Vector3(boat.position.x + sin(sweep) * 14.0 + dirx * 4.0, 0, 22.0 - cos(sweep) * 4.0)
+	var aim := _beam_aim(dirx, sweep)
 	beam.look_at(aim, Vector3.UP)
 	# the crane fades away when the camera is looking at the ground around it
 	var cam := lv.get_viewport().get_camera_3d()

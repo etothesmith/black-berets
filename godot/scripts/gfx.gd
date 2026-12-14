@@ -28,10 +28,15 @@ static func cycle() -> String:
 ## Resolution scaling for the low tier (FSR upscale keeps edges crisp).
 static func apply_viewport(vp: Viewport) -> void:
 	if not capable(): return
+	vp.use_debanding = true
 	if tier() == "low":
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; vp.scaling_3d_scale = 0.7
+		vp.use_taa = false; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = 1.0
+		# TAA on High settles SSR/SDFGI shimmer and smooths thin geometry (fences, rails, rain)
+		vp.use_taa = tier() == "high"
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if tier() == "high" else Viewport.SCREEN_SPACE_AA_FXAA
 
 ## Upgrade a level's Environment for PC. `night` picks fog/GI tuning for Central Ave.
 static func upgrade(e: Environment, night: bool) -> void:

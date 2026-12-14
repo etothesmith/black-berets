@@ -149,7 +149,7 @@ func set_view(v: String) -> void:
 	squad_box.visible = true
 
 func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
-	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {0: "WEST OAKLAND · SPRING 1969", 1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970"}.get(Campaign.current, "")]
+	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {0: "WEST OAKLAND · SPRING 1969", 1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970", 6: "BROOKLYN · MAR 1970"}.get(Campaign.current, "")]
 	for l in lines:
 		if l[1] == "—": continue
 		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])
@@ -244,18 +244,22 @@ func show_briefing() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
 	var t := Label.new(); t.text = "BLACK BERETS"; t.add_theme_font_size_override("font_size", 54); t.add_theme_color_override("font_color", GOLD); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
 	# mission tabs
-	var tabs := HBoxContainer.new(); tabs.alignment = BoxContainer.ALIGNMENT_CENTER; tabs.add_theme_constant_override("separation", 12); v.add_child(tabs)
+	var tabs := GridContainer.new(); tabs.columns = 4 if Campaign.MISSIONS.size() > 6 else Campaign.MISSIONS.size()
+	tabs.add_theme_constant_override("h_separation", 10); tabs.add_theme_constant_override("v_separation", 8)
+	var tw := 236 if tabs.columns == 4 else 158
+	var tcc := CenterContainer.new(); v.add_child(tcc); tcc.add_child(tabs)
 	for k in Campaign.MISSIONS:
 		var on: bool = k == Campaign.current
 		var tb := _btn("%d · %s" % [k, Campaign.MISSIONS[k].title.to_upper()], func():
 			if Campaign.current != k:
 				Campaign.current = k; game.get_tree().reload_current_scene(), 158, 56, Color(0.45, 0.12, 0.08, 0.95) if on else Color(0.12, 0.12, 0.14, 0.9))
-		tb.add_theme_font_size_override("font_size", 15); tb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tb.custom_minimum_size = Vector2(158, 56)
+		tb.add_theme_font_size_override("font_size", 15); tb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tb.custom_minimum_size = Vector2(tw, 44 if tabs.columns == 4 else 56)
 		tabs.add_child(tb)
 	var st := Label.new(); st.text = M.place; st.add_theme_font_size_override("font_size", 24); st.add_theme_color_override("font_color", GOLD); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
 	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22); b.add_theme_font_size_override("bold_font_size", 22)
-	b.text = M.story + "\n\n[color=#f6d26a]• " + M.goals + "[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. [b]PLAN[/b] freezes time: give each crew member one action, then GO!\n[b]Abilities:[/b] select one crew member — Deacon WHISTLES guards over, Sol fires silent SLEEPER rounds, Otis throws FIRECRACKERS to pull guards away. Knocked-out guards can be [b]carried[/b] and hidden in the dark."
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(980, 330); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	b.text = M.story + "\n\n[color=#f6d26a]• " + M.goals + "[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. [b]PLAN[/b] freezes time: give each crew member one action, then GO!\n[b]Abilities:[/b] select one crew member — Deacon WHISTLES guards over, Sol fires silent SLEEPER rounds, Otis throws FIRECRACKERS to pull guards away. Knocked-out guards can be [b]carried[/b] and hidden in the dark." + ("\n[b]Tide[/b] swims: tap the water. Guards can't see a swimmer beyond a few metres, but the patrol boat's searchlight can. Next to the target hull, his ability becomes LIMPET." if Campaign.m().get("crew", []).any(func(c): return c[0] == "drift") else "")
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(980, 290 if Campaign.MISSIONS.size() > 6 else 330); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
 	var inner := VBoxContainer.new(); inner.add_theme_constant_override("separation", 12); sc.add_child(inner)
 	b.custom_minimum_size = Vector2(950, 0); inner.add_child(b)
 	var hist := RichTextLabel.new(); hist.bbcode_enabled = true; hist.fit_content = true; hist.custom_minimum_size = Vector2(950, 0)

@@ -14,6 +14,9 @@ var chicago: Chicago
 var railyard: Railyard
 var harlem: Harlem
 var lumberyard: Lumberyard
+var redhook: RedHook
+var swim_rects: Array = []     # Rect2 (x,z) water that Tide can swim
+var sgrid: AStarGrid2D         # the grid as a swimmer sees it (water open)
 const WALL_H := 3.0
 
 var grid := AStarGrid2D.new()
@@ -32,6 +35,8 @@ func build() -> void:
 		ORIGIN = Vector2(-14.0, -14.0); SIZE = Vector2i(220, 120)
 	if Campaign.current == 4:
 		ORIGIN = Vector2(-14.0, -10.0); SIZE = Vector2i(264, 110)
+	if Campaign.current == 6:
+		ORIGIN = Vector2(-10.0, -12.0); SIZE = Vector2i(260, 160)
 	if Campaign.current == 0:
 		ORIGIN = Vector2(-14.0, -10.0); SIZE = Vector2i(232, 156)
 	if Campaign.current == 5:
@@ -45,6 +50,10 @@ func build() -> void:
 	if Campaign.current == 2:
 		dress = Dressing.new(self)
 		harbor = Harbor.new(self); builder = harbor; harbor.build()
+		return
+	if Campaign.current == 6:
+		dress = Dressing.new(self)
+		redhook = RedHook.new(self); harbor = redhook; builder = redhook; redhook.build()
 		return
 	if Campaign.current == 0:
 		dress = Dressing.new(self)
@@ -88,38 +97,60 @@ func walkable(p: Vector3) -> bool:
 	var c := cell_of(p)
 	return grid.is_in_boundsv(c) and not grid.is_point_solid(c)
 
-func nearest_walkable(p: Vector3) -> Vector3:
+func nearest_walkable(p: Vector3, g: AStarGrid2D = null) -> Vector3:
+	if g == null: g = grid
 	var c := cell_of(p)
-	if grid.is_in_boundsv(c) and not grid.is_point_solid(c): return pos_of(c)
+	if g.is_in_boundsv(c) and not g.is_point_solid(c): return pos_of(c)
 	for r in range(1, 8):
 		for dx in range(-r, r + 1):
 			for dy in range(-r, r + 1):
 				var q := c + Vector2i(dx, dy)
-				if grid.is_in_boundsv(q) and not grid.is_point_solid(q): return pos_of(q)
+				if g.is_in_boundsv(q) and not g.is_point_solid(q): return pos_of(q)
 	return p
 
-func find_path(a: Vector3, b: Vector3) -> PackedVector3Array:
-	var ca := cell_of(nearest_walkable(a)); var cb := cell_of(nearest_walkable(b))
-	var pts := grid.get_id_path(ca, cb, true)
+func in_water(p: Vector3) -> bool:
+	for r in swim_rects:
+		if (r as Rect2).has_point(Vector2(p.x, p.z)): return true
+	return false
+
+## Called by a builder once its blocks are in: a copy of the grid with the water opened up.
+func build_swim_grid() -> void:
+	if swim_rects.is_empty(): return
+	sgrid = AStarGrid2D.new(); sgrid.region = grid.region; sgrid.cell_size = grid.cell_size
+	sgrid.diagonal_mode = grid.diagonal_mode; sgrid.default_compute_heuristic = grid.default_compute_heuristic
+	sgrid.update()
+	for x in SIZE.x:
+		for y in SIZE.y:
+			var c := Vector2i(x, y)
+			var w := in_water(pos_of(c))
+			if grid.is_point_solid(c) and not w: sgrid.set_point_solid(c, true)
+			elif not w: sgrid.set_point_weight_scale(c, 3.0)   # a swimmer keeps to the water when he can
+
+func find_path(a: Vector3, b: Vector3, swimmer := false) -> PackedVector3Array:
+	var g := grid
+	if swimmer and sgrid != null and (in_water(a) or in_water(b)): g = sgrid
+	var ca := cell_of(nearest_walkable(a, g)); var cb := cell_of(nearest_walkable(b, g))
+	var pts := g.get_id_path(ca, cb, true)
 	var out := PackedVector3Array()
 	# string-pull: drop points that are in straight line of sight on the grid
 	var last := 0
 	out.append(pos_of(pts[0]) if pts.size() > 0 else a)
 	var i := 1
 	while i < pts.size():
-		if i == pts.size() - 1 or not _grid_clear(pts[last], pts[i + 1]):
+		if i == pts.size() - 1 or not _grid_clear(pts[last], pts[i + 1], g):
 			out.append(pos_of(pts[i])); last = i
 		i += 1
 	return out
 
-func _grid_clear(a: Vector2i, b: Vector2i) -> bool:
+func _grid_clear(a: Vector2i, b: Vector2i, g: AStarGrid2D = null) -> bool:
+	if g == null: g = grid
 	var n := maxi(abs(b.x - a.x), abs(b.y - a.y)) * 2
 	for k in range(n + 1):
 		var t = float(k) / max(n, 1)
 		var p = Vector2(a) + (Vector2(b) - Vector2(a)) * t
 		for o in [Vector2(0.3, 0.3), Vector2(-0.3, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, -0.3)]:
 			var q := Vector2i(int(round(p.x + o.x)), int(round(p.y + o.y)))
-			if not grid.is_in_boundsv(q) or grid.is_point_solid(q): return false
+			if not g.is_in_boundsv(q) or g.is_point_solid(q): return false
 	return true
 
 func _tex_mat(path: String, scale: float, rough := 0.9, tint := Color.WHITE) -> StandardMaterial3D:

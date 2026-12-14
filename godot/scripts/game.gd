@@ -59,6 +59,8 @@ func ability_for(u: Unit) -> String:
 		"Sol": return "SLEEPER x%d" % sleepers
 		"Otis": return "FIRECRACKER x%d" % firecrackers
 		"Velvet": return "DISTRACT" if u.disguised else ""
+		"Tide":
+			if level.builder != null and level.builder.has_method("limpet_ready") and level.builder.limpet_ready(u): return "LIMPET"
 	return ""
 
 func use_ability() -> void:
@@ -79,6 +81,9 @@ func use_ability() -> void:
 			if sleepers <= 0:
 				msg_crew(u, "Out of sleepers, cher."); return
 			ability_mode = "sleeper"; hud.say("", "Sleeper round: tap a guard within 22 m that Sol can see.", 3.0)
+		"Tide":
+			if level.builder != null and level.builder.has_method("limpet_ready") and level.builder.limpet_ready(u):
+				level.builder.plant_limpet(u, self)
 		"Velvet":
 			ability_mode = "distract"; hud.say("", "Distract: tap a guard. Velvet strolls over and keeps him talking — his eyes stay on her.", 3.0)
 		"Otis":
@@ -220,6 +225,7 @@ func _ready() -> void:
 	if "m3" in OS.get_cmdline_user_args(): Campaign.current = 3
 	if "m4" in OS.get_cmdline_user_args(): Campaign.current = 4
 	if "m5" in OS.get_cmdline_user_args(): Campaign.current = 5
+	if "m6" in OS.get_cmdline_user_args(): Campaign.current = 6
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
@@ -285,8 +291,14 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a.begins_with("tide="):
+			var tv := a.substr(5).split(",")
+			for c in crew:
+				if c.key == "drift": c.position = Vector3(float(tv[0]), 0, float(tv[1])); c.yaw = 0.6; c.target_yaw = 0.6
 		if a == "autoplay_m0":
 			add_child(load("res://scripts/autoplay_m0.gd").new())
+		if a == "autoplay_m6":
+			add_child(load("res://scripts/autoplay_m6.gd").new())
 		if a == "autoplay_m5":
 			add_child(load("res://scripts/autoplay_m5.gd").new())
 		if a == "autoplay_m4":
@@ -900,6 +912,8 @@ func _update_objectives() -> void:
 	if M.has("charge_obj"): lines.append([fuel_blown, M.charge_obj])
 	if M.get("pickup_bonus", false): lines.append([tapes_taken, M.pickup])
 	if dogs.size() > 0: lines.append([false, "Dog treats: %d" % treats])
+	if level.builder != null and level.builder.has_method("extra_lines"):
+		for l in level.builder.extra_lines(self): lines.append(l)
 	var ready := mission_ready()
 	lines.append([false, M.exfil if ready else "—"])
 	hud.set_objectives(lines, arrests, flashbangs, charges)
@@ -945,6 +959,7 @@ func vip_done() -> bool:
 func mission_ready() -> bool:
 	var M := Campaign.m()
 	if M.get("charge_required", false) and not fuel_blown: return false
+	if level.builder != null and level.builder.has_method("extra_ready") and not level.builder.extra_ready(): return false
 	return (tapes_taken or M.get("pickup_bonus", false)) and civs.all(func(c): return c.state != Unit.S.HOSTAGE) and vip_done() and bombs_left() == 0
 
 func _reinforcements() -> void:
