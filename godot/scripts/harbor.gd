@@ -60,6 +60,7 @@ func _environment() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_exposure = 0.82
 	e.fog_enabled = true; e.fog_light_color = Color(0.45, 0.36, 0.42); e.fog_density = 0.0045; e.fog_sky_affect = 0.25
 	e.glow_enabled = true; e.glow_intensity = 0.55; e.glow_bloom = 0.04
+	Gfx.upgrade(e, false)
 	we.environment = e; lv.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-14, -105, 0)  # low, from the east
 	sun.light_color = Color(1.0, 0.62, 0.4); sun.light_energy = 0.85; sun.shadow_enabled = true

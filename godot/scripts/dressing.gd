@@ -283,15 +283,15 @@ void fragment() {
 ## Light December rain around the camera, splashes on the ground, glossy wet street,
 ## and lamps/neon smeared into long reflections on the asphalt.
 func rain() -> void:
-	_rain = CPUParticles3D.new(); _rain.amount = 650; _rain.lifetime = 0.75; _rain.local_coords = false
+	_rain = CPUParticles3D.new(); _rain.amount = 1600 if Gfx.high() else 650; _rain.lifetime = 0.75; _rain.local_coords = false
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _rain.emission_box_extents = Vector3(17, 0.5, 17)
 	_rain.direction = Vector3(0.12, -1, 0.05); _rain.spread = 2.0; _rain.gravity = Vector3.ZERO
 	_rain.initial_velocity_min = 17.0; _rain.initial_velocity_max = 20.0
 	_rain.particle_flag_align_y = true
 	var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012)
-	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.32)); _rain.mesh = bm
+	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.14 if Gfx.high() else 0.32)); _rain.mesh = bm
 	lv.add_child(_rain)
-	_splash = CPUParticles3D.new(); _splash.amount = 170; _splash.lifetime = 0.32; _splash.local_coords = false
+	_splash = CPUParticles3D.new(); _splash.amount = 500 if Gfx.high() else 170; _splash.lifetime = 0.32; _splash.local_coords = false
 	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _splash.emission_box_extents = Vector3(15, 0, 15)
 	_splash.gravity = Vector3.ZERO; _splash.initial_velocity_min = 0.0; _splash.initial_velocity_max = 0.0
 	var curve := Curve.new(); curve.add_point(Vector2(0, 0.2)); curve.add_point(Vector2(1, 1.0)); _splash.scale_amount_curve = curve
@@ -303,7 +303,7 @@ func rain() -> void:
 	for k in ["asphalt", "sidewalk", "concrete"]:
 		if lv.mats.has(k):
 			var m: StandardMaterial3D = lv.mats[k]
-			m.roughness = 0.18 if k == "asphalt" else 0.35
+			m.roughness = (0.06 if Gfx.high() else 0.18) if k == "asphalt" else (0.2 if Gfx.high() else 0.35)
 			m.metallic_specular = 0.85
 			m.albedo_color = m.albedo_color * 0.82
 	# reflections of street lamps and neon in the wet asphalt
@@ -319,7 +319,7 @@ func rain() -> void:
 		var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.9, 5.5); q.orientation = PlaneMesh.FACE_Y
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = tex; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(s[1].r, s[1].g, s[1].b, 0.32 * s[2]); m.no_depth_test = false
+		m.albedo_color = Color(s[1].r, s[1].g, s[1].b, (0.16 if Gfx.high() else 0.32) * s[2]); m.no_depth_test = false
 		q.material = m; mi.mesh = q; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lv.add_child(mi); _streaks.append([mi, Vector3(s[0].x, 0.025, s[0].z)])
 

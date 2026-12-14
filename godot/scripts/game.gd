@@ -26,6 +26,7 @@ var close_pitch := 0.12
 var _piv_s := Vector3.ZERO
 var shake := 0.0
 var voice_t := 0.0
+var fill: OmniLight3D
 
 # touch
 var touches := {}
@@ -58,6 +59,9 @@ func _ready() -> void:
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
+	# soft character light riding the camera: lifts faces under hats in the close view
+	fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.88, 0.75); fill.light_energy = 0.0; fill.omni_range = 7.0
+	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	# crew
 	for i in CREW.size():
@@ -618,6 +622,7 @@ func _end(win: bool) -> void:
 # ------------------------------------------------------------------ camera
 func _camera(dt: float) -> void:
 	shake = max(0.0, shake - dt)
+	if fill: fill.light_energy += ((0.9 if view == "close" else 0.0) - fill.light_energy) * (1.0 - exp(-4.0 * dt))
 	if view == "tactics":
 		_piv_s = _piv_s.lerp(piv, 1.0 - exp(-dt * 8.0))
 		var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist

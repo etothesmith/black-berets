@@ -166,6 +166,7 @@ func lamp(p: Vector3, color: Color, energy: float, rng: float, shadow := false) 
 	var l := OmniLight3D.new(); l.position = p; l.light_color = color; l.light_energy = energy
 	l.omni_range = rng; l.omni_attenuation = 1.2; l.shadow_enabled = shadow
 	add_child(l); lamps.append(Vector3(p.x, 0, p.z))
+	if Gfx.high() and p.y > 2.0: Gfx.shadow(l)
 	return l
 
 func prop(path: String, pos: Vector3, rot_y := 0.0, scale := 1.0, block := true, foot := Vector2(0, 0)) -> Node3D:
@@ -293,10 +294,12 @@ func _environment() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_exposure = 1.15
 	e.fog_enabled = true; e.fog_light_color = Color(0.1, 0.12, 0.2); e.fog_density = 0.012
 	e.glow_enabled = true; e.glow_intensity = 0.6; e.glow_bloom = 0.05
+	Gfx.upgrade(e, true)
 	we.environment = e; add_child(we)
 	var moon := DirectionalLight3D.new(); moon.rotation_degrees = Vector3(-58, -35, 0)
 	moon.light_color = Color(0.62, 0.7, 1.0); moon.light_energy = 0.42; moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
+	if Gfx.high(): moon.directional_shadow_max_distance = 90.0; moon.shadow_blur = 1.2
 	add_child(moon)
 
 func _street() -> void:
