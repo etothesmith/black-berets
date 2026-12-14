@@ -17,6 +17,7 @@ var spawns := {}                           # name -> Array of Vector3 / dicts
 var interactables: Array = []              # {kind, pos, node, done}
 var lamps: Array = []                      # Vector3 of street/room lights (for stealth darkness)
 var mats := {}
+var dress: Dressing
 
 func build() -> void:
 	grid.region = Rect2i(0, 0, SIZE.x, SIZE.y)
@@ -166,6 +167,7 @@ func prop(path: String, pos: Vector3, rot_y := 0.0, scale := 1.0, block := true,
 	var n: Node3D = s.instantiate(); n.position = pos; n.rotation.y = rot_y; n.scale = Vector3.ONE * scale
 	add_child(n)
 	if path.contains("furniture"): _period_tint(n)
+	if path.contains("/cars/") and not path.contains("police") and not path.contains("taxi"): _car_paint(n)
 	if block:
 		var aabb := _aabb(n)
 		var fx: float = foot.x if foot.x > 0.0 else aabb.size.x
@@ -184,9 +186,63 @@ func _period_tint(n: Node3D) -> void:
 			var mat = mi.mesh.surface_get_material(i)
 			if mat is StandardMaterial3D:
 				var mm: StandardMaterial3D = mat.duplicate()
-				mm.albedo_color = Color(0.72, 0.62, 0.52)
-				mm.roughness = 0.75
+				var c: Color = mm.albedo_color
+				var l := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+				# desaturate 45%, pull toward warm walnut/cream, darken slightly
+				c = Color(lerp(c.r, l, 0.45), lerp(c.g, l, 0.45), lerp(c.b, l, 0.45)) * Color(1.0, 0.9, 0.78) * 0.82
+				mm.albedo_color = c
+				mm.roughness = 0.7
 				mi.set_surface_override_material(i, mm)
+
+const CAR_PAINT := [Color(0.13, 0.32, 0.33), Color(0.8, 0.74, 0.58), Color(0.38, 0.08, 0.1), Color(0.6, 0.46, 0.12), Color(0.12, 0.2, 0.13), Color(0.08, 0.08, 0.09), Color(0.42, 0.5, 0.58)]
+var _car_i := 0
+## 1960s factory colours: teal, cream, maroon, mustard, forest green, black, powder blue.
+func _car_paint(n: Node3D) -> void:
+	var pc: Color = CAR_PAINT[_car_i % CAR_PAINT.size()]; _car_i += 1
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		for i in mi.mesh.get_surface_count():
+			var mat = mi.mesh.surface_get_material(i)
+			if mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_texture != null:
+				var sm := ShaderMaterial.new(); sm.shader = _car_shader()
+				sm.set_shader_parameter("tex", (mat as StandardMaterial3D).albedo_texture)
+				sm.set_shader_parameter("paint", pc)
+				mi.set_surface_override_material(i, sm)
+			elif mat is StandardMaterial3D:
+				var mm: StandardMaterial3D = mat.duplicate()
+				var c: Color = mm.albedo_color
+				var l := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+				var sat: float = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))
+				if sat > 0.25 and l > 0.2:   # the body colour
+					mm.albedo_color = pc; mm.metallic = 0.35; mm.roughness = 0.3
+				else:
+					mm.albedo_color = c * 0.8
+				mm.clearcoat_enabled = sat > 0.25
+				mi.set_surface_override_material(i, mm)
+
+static var _cs: Shader
+## Repaints the saturated body colour of a texture-atlas car, keeps glass, chrome and tyres.
+func _car_shader() -> Shader:
+	if _cs == null:
+		_cs = Shader.new()
+		_cs.code = """
+shader_type spatial;
+uniform sampler2D tex : source_color, filter_nearest;
+uniform vec3 paint : source_color;
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b));
+	float sat = mx - mn;
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float body = smoothstep(0.18, 0.3, sat) * step(0.15, l);
+	vec3 painted = paint * (0.55 + 0.9 * mx);
+	ALBEDO = mix(c * 0.8, painted, body);
+	ROUGHNESS = mix(0.6, 0.25, body);
+	METALLIC = mix(0.2, 0.35, body);
+	SPECULAR = 0.6;
+}
+"""
+	return _cs
 
 func _aabb(n: Node3D) -> AABB:
 	var out := AABB(); var first := true
@@ -357,6 +413,7 @@ func room_at(p: Vector3) -> Dictionary:
 	return {}
 
 func _props() -> void:
+	dress = Dressing.new(self)
 	var F := "res://assets/furniture/%s.glb"
 	var U := "res://assets/urban/%s.glb"
 	var C := "res://assets/cars/%s.glb"
@@ -367,16 +424,24 @@ func _props() -> void:
 	prop(F % "bookcaseClosed", Vector3(22.5, 0, 16.6), PI / 2, 1.6)
 	prop(F % "pottedPlant", Vector3(31.2, 0, 10.8), 0, 1.6)
 	prop(F % "lampSquareFloor", Vector3(22.8, 0, 10.8), 0, 1.6, false)
+	dress.desk_lamp(Vector3(25.4, 0.78, 13.7))
+	dress.filing(Vector3(29.4, 0, 10.45), 2)
+	dress.poster(Vector3(25.0, 1.8, 17.87), PI, Vector2(1.4, 0.9), Color(0.55, 0.15, 0.1), "SUTTER PRINTING CO.  EST. 1951  LETTERPRESS · FORMS · FLYERS")
 	# Sutter's office
 	prop(F % "desk", Vector3(36, 0, 12.5), 0, 1.8)
 	prop(F % "chairDesk", Vector3(36, 0, 11.6), PI, 1.6)
 	prop(F % "bookcaseClosedWide", Vector3(39.4, 0, 15), -PI / 2, 1.6)
 	prop(F % "loungeChair", Vector3(33.4, 0, 16.4), PI * 0.75, 1.6)
+	dress.desk_lamp(Vector3(36.6, 0.78, 12.3))
+	dress.filing(Vector3(32.45, 0, 11.2), 2, -PI / 2)
+	dress.poster(Vector3(36.0, 1.8, 10.13), 0, Vector2(1.6, 1.0), Color(0.55, 0.62, 0.5), "")
+	dress.poster(Vector3(39.88, 1.7, 12.0), -PI / 2, Vector2(0.7, 0.9), Color(0.3, 0.25, 0.2), "HALBERD SECURITY — CONTRACT 7")
 	prop(F % "rugRectangle", Vector3(36, 0.03, 14.5), 0, 2.2, false)
 	# radio room: listening desks, the tapes
-	prop(F % "desk", Vector3(43, 0, 11.2), 0, 1.6)
-	prop(F % "computerScreen", Vector3(42.6, 1.2, 11.1), 0, 1.6, false)
-	prop(F % "chairDesk", Vector3(43, 0, 12.2), PI, 1.6)
+	dress.wiretap_rig(Vector3(42.8, 0, 10.5), 0.0)
+	prop(F % "chairDesk", Vector3(42.8, 0, 12.4), PI, 1.6, false)
+	dress.filing(Vector3(40.5, 0, 10.45), 2)
+	dress.poster(Vector3(40.12, 1.7, 14.0), PI / 2, Vector2(1.1, 0.8), Color(0.75, 0.72, 0.6), "SUBJECTS: B.P.P. CENTRAL AVE. — ALL LINES")
 	prop(F % "deskCorner", Vector3(45.0, 0, 15.5), -PI / 2, 1.6)
 	prop(F % "cabinetTelevision", Vector3(40.7, 0, 16.8), PI / 2, 1.6)
 	# storage: shelving, boxes (hostages sit here)
@@ -397,6 +462,10 @@ func _props() -> void:
 		prop(U % "pallet", p, 0, 1.4)
 		prop(F % "cardboardBoxClosed", p + Vector3(0, 0.3, 0), randf() * PI, 1.8, false)
 	prop(C % "van", Vector3(35, 0, 32), PI / 2, 1.3)
+	dress.press(Vector3(39.9, 0, 27.6), 0.0)
+	dress.press(Vector3(44.9, 0, 24.4), -PI / 2)
+	dress.paper_stacks(Vector3(40.6, 0, 25.8), 4)
+	dress.poster(Vector3(38.13, 1.7, 26.0), PI / 2, Vector2(0.9, 1.2), Color(0.85, 0.8, 0.3), "COUNTER-PROGRAM\nLEAFLETS — RUSH")
 	# street: parked cars, a HALBERD sedan by the front door, dumpsters and barriers
 	prop(C % "sedan", Vector3(12, 0, 3.4), PI / 2, 1.25)
 	prop(C % "taxi", Vector3(47, 0, 3.4), -PI / 2, 1.25)
@@ -408,6 +477,25 @@ func _props() -> void:
 	prop(U % "detail-barrier-type-a", Vector3(21, 0, 11.5), PI / 2, 1.2)
 	prop(U % "detail-bench", Vector3(14, 0, 1.1), 0, 1.3)
 	prop(U % "detail-bench", Vector3(52, 0, 9.0), PI, 1.3)
+	# Central Avenue street life
+	for x in [8.0, 26.0, 44.0, 58.0]: dress.palm(Vector3(x, 0, 1.55), randf_range(10.0, 13.0))
+	for x in [-6.0, 68.0]: dress.palm(Vector3(x, 0, 9.65), randf_range(10.0, 13.5))
+	for x in [-14.0, -2.0, 15.0, 30.0, 47.0, 63.0, 75.0]: dress.palm(Vector3(x, 0, -9.0 - randf() * 4.0), randf_range(13.0, 17.0))
+	dress.hydrant(Vector3(6.0, 0, 1.55)); dress.hydrant(Vector3(39.0, 0, 9.4))
+	for x in range(-5, 20, 3):
+		if absf(x - 2.0) > 1.0 and absf(x - 18.0) > 1.0 and absf(x - 12.0) > 2.5: dress.meter(Vector3(x, 0, 8.35))
+	for x in range(48, 69, 3):
+		if absf(x - 50.0) > 1.0 and absf(x - 64.0) > 1.0 and absf(x - 56.0) > 2.5: dress.meter(Vector3(x, 0, 8.35))
+	dress.news_box(Vector3(20.4, 0, 1.25), Color(0.75, 0.6, 0.1)); dress.news_box(Vector3(21.05, 0, 1.25), Color(0.12, 0.25, 0.5))
+	dress.news_box(Vector3(47.2, 0, 9.45), Color(0.6, 0.1, 0.08), PI)
+	dress.trash_can(Vector3(9.4, 0, 1.4)); dress.trash_can(Vector3(53.6, 0, 9.4)); dress.trash_can(Vector3(23.0, 0, 31.2))
+	dress.mailbox(Vector3(36.6, 0, 1.3))
+	dress.phone_booth(Vector3(61.5, 0, 1.0))
+	dress.neon(Vector3(9.5, 3.7, 0.15), 0.0, "LIQUOR", Color(1.0, 0.2, 0.15))
+	dress.neon(Vector3(26.0, 3.5, 0.15), 0.0, "RECORDS", Color(1.0, 0.35, 0.75))
+	dress.neon(Vector3(42.0, 3.6, 0.15), 0.0, "BARBER", Color(0.3, 0.6, 1.0))
+	dress.neon(Vector3(57.0, 3.6, 0.15), 0.0, "SOUL FOOD", Color(1.0, 0.6, 0.15))
+	dress.steam(Vector3(40.0, 0, 5.2))
 
 func _spawns() -> void:
 	spawns.crew = [Vector3(0.0, 0, 0.9), Vector3(1.4, 0, 1.1), Vector3(-1.2, 0, 1.2), Vector3(2.6, 0, 0.9)]
@@ -429,3 +517,7 @@ func _spawns() -> void:
 	spawns.hostages = [["civ1", Vector3(24.0, 0, 28.6)], ["civ3", Vector3(25.4, 0, 28.8)]]
 	spawns.tapes = Vector3(45.0, 0.95, 15.5)
 	spawns.alarm = Vector3(22.4, 0, 12.5)
+
+
+func _process(dt: float) -> void:
+	if dress: dress.tick(dt)
