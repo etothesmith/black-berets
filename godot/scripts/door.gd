@@ -76,6 +76,7 @@ func open(from_side := 1.0) -> bool:
 	if locked: return false
 	is_open = true
 	_target_angle = -PI * 0.55 * from_side
+	Sfx.at("door_open", position + Vector3(0, 1.0, 0), -5.0)
 	body.collision_layer = 0
 	_apply_grid(); changed.emit(self)
 	return true
@@ -83,6 +84,7 @@ func open(from_side := 1.0) -> bool:
 func close() -> void:
 	if broken or not is_open: return
 	is_open = false; _target_angle = 0.0; body.collision_layer = 1
+	Sfx.at("door_close", position + Vector3(0, 1.0, 0), -5.0)
 	_apply_grid(); changed.emit(self)
 
 func unlock() -> void:

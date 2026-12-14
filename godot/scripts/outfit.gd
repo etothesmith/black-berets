@@ -44,7 +44,7 @@ const LOOK := {
 	"hawk": {"skin": Color(0.36, 0.22, 0.14), "hair": Color(0.03, 0.025, 0.02), "hat": "beret", "hc": Color(0.04, 0.04, 0.045), "h": 1.09},
 	"ghost": {"skin": Color(0.45, 0.28, 0.17), "hair": Color(0.04, 0.03, 0.025), "hat": "afro_beret", "hc": Color(0.04, 0.04, 0.045), "h": 1.02},
 	"sparks": {"skin": Color(0.25, 0.15, 0.09), "hair": Color(0.03, 0.025, 0.02), "hat": "watch", "hc": Color(0.16, 0.16, 0.17), "beard": true, "h": 1.07},
-	"drift": {"skin": Color(0.22, 0.13, 0.08), "hair": Color(0.03, 0.025, 0.02), "hat": "", "h": 1.05},
+	"drift": {"fit": "tight", "skin": Color(0.22, 0.13, 0.08), "hair": Color(0.03, 0.025, 0.02), "hat": "", "h": 1.05},
 	"veil": {"skin": Color(0.6, 0.4, 0.26), "coat": Color(0.62, 0.45, 0.28), "cl": 0.42, "hair": Color(0.04, 0.03, 0.025), "hat": "wrap", "hc": Color(0.78, 0.55, 0.16), "h": 1.04},
 	"wren": {"skin": Color(0.42, 0.26, 0.16), "coat": Color(0.9, 0.9, 0.88), "cl": 0.45, "hair": Color(0.05, 0.035, 0.025), "hat": "bun", "h": 0.99},
 	"guard": {"skin": Color(0.86, 0.68, 0.56), "hair": Color(0.25, 0.17, 0.1), "hat": "field", "hc": Color(0.22, 0.24, 0.19), "h": 1.06},
@@ -283,6 +283,22 @@ static func _hair_color(key: String) -> Color:
 	if n == 0: return Color(0.06, 0.05, 0.05)
 	return Color(r / n, g / n, b / n)
 
+## Push a limb vertex out from the bone axis to at least radius r (only the part of the
+## limb that is narrower than the cloth tube moves), returning the offset.
+static func _loosen(p: Vector3, seg: Array) -> Vector3:
+	var r: float = seg[2]
+	if r <= 0.0: return Vector3.ZERO
+	var a: Vector3 = seg[0]; var b: Vector3 = seg[1]
+	var ab := b - a; var L := ab.length()
+	if L < 0.001: return Vector3.ZERO
+	var t := clampf((p - a).dot(ab) / (L * L), 0.0, 1.0)
+	var c := a + ab * t
+	var rv := p - c; var d := rv.length()
+	if d < 0.001 or d >= r: return Vector3.ZERO
+	# blend in from the joint so knees and elbows do not balloon at the very ends
+	var k := smoothstep(0.0, 0.12, t) if seg[0].y > seg[1].y or true else 1.0
+	return rv / d * (r - d) * (0.55 + 0.45 * k)
+
 static func _meta(key: String) -> Dictionary:
 	var f := FileAccess.open("res://assets/outfits/%s.json" % key, FileAccess.READ)
 	return JSON.parse_string(f.get_as_text())
@@ -354,6 +370,17 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 		var top_y := neck_y / 0.86
 		var is_arm := PackedByteArray(); is_arm.resize(V.size())
 		var is_leg := PackedByteArray(); is_leg.resize(V.size())
+		# clothes hang off the body: straight trouser legs, roomier sleeves (rest-pose offsets)
+		var loose := PackedVector3Array(); loose.resize(V.size())
+		var fit: String = LOOK.get(key, {}).get("fit", "regular") if real_body else "none"
+		var bpos := func(n: String) -> Vector3: return (g0[sk.find_bone(n)] as Transform3D).origin
+		var segs := {}
+		if fit != "none":
+			for sd in ["_l", "_r"]:
+				segs["thigh" + sd] = [bpos.call("thigh" + sd), bpos.call("calf" + sd), 0.0 if fit == "tight" else 0.082]
+				segs["calf" + sd] = [bpos.call("calf" + sd), bpos.call("foot" + sd), 0.0 if fit == "tight" else 0.072]
+				segs["upperarm" + sd] = [bpos.call("upperarm" + sd), bpos.call("lowerarm" + sd), 0.0 if fit == "tight" else 0.055]
+				segs["lowerarm" + sd] = [bpos.call("lowerarm" + sd), bpos.call("hand" + sd), 0.0 if fit == "tight" else 0.047]
 		var head_top := 0.0
 		for v in V.size(): head_top = max(head_top, PV[v].y)
 		for v in V.size():
@@ -364,9 +391,11 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 				var bn := skin.get_bind_name(best)
 				if bn == "": bn = sk.get_bone_name(skin.get_bind_bone(best))
 				is_arm[v] = 2 if (bn.contains("hand") or bn.contains("thumb") or bn.contains("index") or bn.contains("middle") or bn.contains("ring") or bn.contains("pinky")) else 1
+				if segs.has(bn): loose[v] = _loosen(V[v], segs[bn])
 				continue
 			var bnm := skin.get_bind_name(best)
 			if bnm == "": bnm = sk.get_bone_name(skin.get_bind_bone(best))
+			if segs.has(bnm): loose[v] = _loosen(V[v], segs[bnm])
 			if bnm.contains("thigh") or bnm.contains("calf"): is_leg[v] = 1
 			elif bnm == "Head": is_leg[v] = 2
 			elif bnm.begins_with("foot") or bnm.begins_with("ball"): is_leg[v] = 3
@@ -430,7 +459,7 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 				if real_body and is_arm[vi] != 2 and is_leg[vi] != 2:
 					th = 0.009 if is_leg[vi] == 1 else (0.012 if is_leg[vi] == 3 else 0.014)
 					if p.y > neck_y - 0.02 and is_arm[vi] == 0: th = 0.004
-				oV[t + q] = V[vi] + N[vi] * th; oN[t + q] = N[vi]
+				oV[t + q] = V[vi] + loose[vi] + N[vi] * th; oN[t + q] = N[vi]
 				oC[t + q] = Color(1, 0, 0, 0) if is_leg[vi] == 1 else Color(0, 0, 0, 0)
 				if head:
 					oU[t + q] = Vector2(-3.0, vv)

@@ -1,5 +1,6 @@
 class_name Unit
 extends Node3D
+var _odo := randf() * 0.7
 ## One person in the world: a crew operator, a HALBERD contractor, or a neighbour held hostage.
 
 enum S { IDLE, MOVE, PATROL, SUSPICIOUS, SEARCH, ALERT, ALARM_RUN, FLASHED, COMPLY, RESTRAINED, DOWN, HOSTAGE, FREED, ACTION }
@@ -190,6 +191,15 @@ func _step_move(dt: float) -> void:
 				var cb := arrived_cb; arrived_cb = Callable(); cb.call()
 		return
 	var step: float = min(d, spd * dt)
+	_odo += step
+	var stride := 0.62 if crouched else (0.95 if run else 0.74)
+	if _odo > stride:
+		_odo -= stride
+		var surf := "step_wood" if not level.room_at(position).is_empty() else "step_concrete"
+		if level.room_at(position).get("name", "") in ["Sutter's office"]: surf = "step_carpet"
+		var db := -20.0 if crouched else (-6.0 if run else -12.0)
+		if team == "enemy": db += 2.0
+		Sfx.at(surf, position + Vector3(0, 0.1, 0), db, 0.12)
 	var dir := to / d
 	for dr in level.doors:
 		if not dr.is_open and not dr.broken and not dr.locked and dr.position.distance_to(position + dir * 0.5) < 0.75:
@@ -410,6 +420,7 @@ func _comply() -> bool:
 
 func restrain() -> void:
 	state = S.RESTRAINED
+	Sfx.at("zip_tie", chest(), 0.0)
 	if gun: gun.visible = false
 	if cone: cone.visible = false
 
@@ -434,6 +445,7 @@ func take_hit(dmg: float, from: Unit) -> void:
 
 func go_down(by_gunfire := false) -> void:
 	state = S.DOWN; stop(); target = null; down_lethal = by_gunfire
+	get_tree().create_timer(0.55).timeout.connect(func(): Sfx.at("body_fall", position, -2.0))
 	play_once("Death01", 0.12)
 	if cone: cone.visible = false
 	if marker: marker.text = ""

@@ -39,6 +39,7 @@ func _btn(text: String, cb: Callable, w := 150, h := 64, col := Color(0.12, 0.11
 	b.add_theme_stylebox_override("pressed", _style(GOLD.darkened(0.3), GOLD))
 	b.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): Sfx.ui("ui_click", -10.0))
 	b.pressed.connect(cb)
 	return b
 

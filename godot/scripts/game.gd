@@ -25,6 +25,7 @@ var close_yaw := 0.0
 var close_pitch := 0.12
 var _piv_s := Vector3.ZERO
 var shake := 0.0
+var voice_t := 0.0
 
 # touch
 var touches := {}
@@ -50,6 +51,7 @@ var squad_shout_t := 0.0
 var _rooms_announced := {}
 
 func _ready() -> void:
+	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
 	hud = Hud.new(); hud.game = self; add_child(hud)
@@ -93,6 +95,7 @@ func start() -> void:
 	if started: return
 	paused = false; started = true
 	hud.hide_briefing()
+	Sfx.start_music(); Sfx.ui("ui_confirm", -4.0)
 	hud.say("CAPTAIN", "HALBERD's been taping our phones from Sutter Printing. Get the tapes, get our neighbors out. Arrests, not bodies.", 7.0)
 	_update_objectives()
 
@@ -155,6 +158,9 @@ func order_move(p: Vector3, running := false) -> void:
 func shout(from: Unit) -> void:
 	if from == null or not from.can_act() or from.shout_t > 0.0: return
 	from.shout_t = 1.2
+	if voice_t <= 0.0:
+		voice_t = 3.5
+		Sfx.at(["vo_war_get_down", "vo_war_get_down", "vo_war_go_go_go"].pick_random(), from.eye(), 2.0, 0.04)
 	msg_crew(from, ["HANDS UP! Nobody move!", "On the floor! Hands where I can see them!", "Drop it! Get down!"].pick_random())
 	for e in enemies:
 		if not e.active_enemy(): continue
@@ -186,6 +192,7 @@ func order_takedown(u: Unit, e: Unit) -> void:
 			u.do_action("Punch_Cross", 0.9, func():
 				if e.active_enemy():
 					e.go_down(false)
+					Sfx.at("punch", e.chest(), 2.0)
 					msg_crew(u, "Lights out.")
 					hud.say("", "Knocked out — tap him to zip-tie.", 3.0))
 		elif e.active_enemy():
@@ -199,6 +206,7 @@ func order_free(u: Unit, h: Unit) -> void:
 			u.face(h.position)
 			u.do_action("Interact", 1.2, func():
 				h.state = Unit.S.FREED
+				Sfx.ui("ui_confirm", -6.0)
 				msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
 				_update_objectives()))
 
@@ -209,6 +217,7 @@ func order_tapes(u: Unit) -> void:
 			u.face(tapes_node.position)
 			u.do_action("PickUp_Table", 1.4, func():
 				tapes_taken = true; tapes_node.visible = false
+				Sfx.ui("vo_objective_achieved", -2.0)
 				msg_crew(u, "Got the tapes. Every call we made since spring.")
 				_update_objectives()))
 
@@ -231,8 +240,10 @@ func order_door(d: Door, how: String) -> void:
 		t.move_to(d.position + d.normal() * side * 0.8, false, func():
 			t.face(d.position)
 			msg_crew(t, "Give me a second...")
+			for i in 5: get_tree().create_timer(0.4 + i * 0.55).timeout.connect(func(): Sfx.at("pick" if i % 2 == 0 else "tick", d.position, -6.0, 0.15))
 			t.do_action("Fixing_Kneeling", 3.0, func():
 				d.unlock(); t.crouched = false
+				Sfx.at("door_open", d.position, -4.0)
 				msg_crew(t, "We're in. Quiet as church.")))
 		return
 	# stack up, then (optionally) enter
@@ -329,6 +340,7 @@ func _check_room(room: Dictionary) -> void:
 func _flashbang(from: Vector3, at: Vector3) -> void:
 	var fb := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.04; cm.bottom_radius = 0.04; cm.height = 0.14
 	fb.mesh = cm; add_child(fb); fb.position = from
+	Sfx.at("vo_war_fire_in_the_hole", from, 0.0, 0.03)
 	var tw := create_tween()
 	tw.tween_method(func(t: float): fb.position = from.lerp(at, t) + Vector3(0, sin(t * PI) * 1.0, 0), 0.0, 1.0, 0.55)
 	await tw.finished
@@ -337,6 +349,7 @@ func _flashbang(from: Vector3, at: Vector3) -> void:
 	var l := OmniLight3D.new(); l.position = at + Vector3(0, 1.0, 0); l.light_energy = 22.0; l.omni_range = 12.0; l.light_color = Color(1, 1, 0.95); add_child(l)
 	var tl := create_tween(); tl.tween_property(l, "light_energy", 0.0, 0.5); tl.tween_callback(l.queue_free)
 	shake = 0.35
+	Sfx.at("flashbang", at, 8.0, 0.03); Sfx.duck(1.6)
 	if view == "close" and leader and leader.position.distance_to(at) < 6.0 and los(leader.eye(), at + Vector3(0, 0.5, 0)): hud.flash_white(0.6)
 	for e in enemies:
 		if e.alive() and e.position.distance_to(at) < 7.5 and los(at + Vector3(0, 0.6, 0), e.eye()):
@@ -345,6 +358,7 @@ func _flashbang(from: Vector3, at: Vector3) -> void:
 
 func _breach_blast(d: Door, side: float) -> void:
 	d.breach(side)
+	Sfx.at("breach", d.position, 9.0, 0.03); Sfx.at("breach_wood", d.position, 4.0); Sfx.duck(0.8)
 	var l := OmniLight3D.new(); l.position = d.position + Vector3(0, 1.2, 0); l.light_energy = 14.0; l.omni_range = 9.0; l.light_color = Color(1, 0.7, 0.35); add_child(l)
 	var tl := create_tween(); tl.tween_property(l, "light_energy", 0.0, 0.6); tl.tween_callback(l.queue_free)
 	shake = 0.6
@@ -368,6 +382,7 @@ func shoot(a: Unit, b: Unit) -> void:
 	var from := a.chest() + a.forward() * 0.45 + Vector3(0, 0.15, 0)
 	var to := b.chest() + (Vector3.ZERO if hit else Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.5), randf_range(-0.6, 0.6)))
 	_tracer(from, to, Color(1, 0.85, 0.5) if a.team == "crew" else Color(1, 0.55, 0.4))
+	Sfx.at("gun_shotgun" if a.weapon == "shotgun" else "gun_pistol", from, 3.0 if a.team == "crew" else 1.0, 0.07)
 	heat += 1.5 if a.team == "crew" else 0.6
 	if hit:
 		var dmg = {"shotgun": 55.0, "rifle": 60.0}.get(a.weapon, 34.0) if a.team == "crew" else randf_range(16.0, 26.0)
@@ -394,6 +409,9 @@ func raise_alarm(by: Unit) -> void:
 	heat += 25.0
 	hud.say("", "ALARM! HALBERD reinforcements are on the way — 60 seconds.", 5.0)
 	hud.alarm(true)
+	Sfx.alarm(true)
+	for i in 4:
+		get_tree().create_timer(i * 2.1).timeout.connect(func(): Sfx.at("alarm_bell", level.spawns.alarm, 6.0, 0.0))
 	reinf_t = 60.0
 	for e in enemies:
 		if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH]: e.go_alert(by.position, false)
@@ -440,6 +458,7 @@ func _update_objectives() -> void:
 
 # ------------------------------------------------------------------ frame
 func _process(dt: float) -> void:
+	voice_t -= dt
 	_camera(dt)
 	if paused or ended: return
 	time += dt
@@ -467,6 +486,7 @@ func _reinforcements() -> void:
 func _end(win: bool) -> void:
 	if ended: return
 	ended = true; paused = true
+	Sfx.alarm(false); Sfx.ui("vo_mission_completed" if win else "vo_mission_failed", 0.0)
 	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
 	var score := 0
 	var rows := []
