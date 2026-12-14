@@ -203,6 +203,16 @@ func _ready() -> void:
 	_piv_s = piv
 	hud.build()
 	hud.show_briefing()
+	if not Campaign.title_shown and not OS.get_cmdline_user_args().has("--autostart") and not "out=" in str(OS.get_cmdline_user_args()) or OS.get_cmdline_user_args().has("titletest"):
+		Campaign.title_shown = true
+		hud.brief.visible = false
+		hud.show_title(func():
+			var c := ConfigFile.new(); c.load("user://settings.cfg")
+			if not c.get_value("story", "prologue_seen", false) or OS.get_cmdline_user_args().has("titletest"):
+				c.set_value("story", "prologue_seen", true); c.save("user://settings.cfg")
+				hud.story(Campaign.PROLOGUE, func(): hud.brief.visible = true)
+			else:
+				hud.brief.visible = true)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--autostart"): start()
 	for a in args:
@@ -220,6 +230,10 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m3.gd").new())
 		if a == "autoplay_m2":
 			add_child(load("res://scripts/autoplay_m2.gd").new())
+		if a == "storytest":
+			get_tree().create_timer(0.5).timeout.connect(func(): hud.story(Campaign.PROLOGUE, func(): pass))
+		if a == "chaptertest":
+			get_tree().create_timer(0.5).timeout.connect(func(): hud.story(Campaign.CHAPTERS[3], func(): pass))
 		if a == "abiltest2":
 			get_tree().create_timer(1.0).timeout.connect(func():
 				var otis = crew[2]; var e0 = enemies[1]

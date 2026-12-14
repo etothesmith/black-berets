@@ -3,6 +3,24 @@ extends RefCounted
 ## Mission data. The level builder, objectives, briefing, radio and score all read from here.
 
 static var current := 1
+static var title_shown := false
+static var chapter_seen := {}
+
+const PROLOGUE := [
+	["res://assets/ui/pro_street.jpg", "West Oakland, spring 1969. The war in Vietnam is still going. So is the one at home."],
+	["res://assets/ui/pro_breakfast.jpg", "Every morning, the Black Panther Party feeds children before school. Free. In church basements, in storefronts, in anybody's kitchen."],
+	["res://assets/ui/pro_sabotage.jpg", "Then the kitchens start burning. Presses print lies under the Party's name. Somebody is paying for all of it."],
+	["res://assets/ui/pro_office.jpg", "Captain Ella Rhodes follows the money to a private army called HALBERD — and finds a click on every Party phone line."],
+	["res://assets/ui/pro_poolhall.jpg", "She needs soldiers. In a pool hall on Seventh Street she finds three veterans who fight for pay. \"For now,\" says Deacon."],
+]
+const CHAPTERS := {
+	1: [["res://assets/ui/ch_m1.jpg", "Los Angeles. The Party's office on Central Avenue has been bugged for months — from the print shop across the street."],
+		["res://assets/ui/mission_m1.jpg", "CAPTAIN: \"You're contractors. I'm paying you to bring back tapes and neighbors, not bodies. Understood?\""]],
+	2: [["res://assets/ui/ch_m2.jpg", "The tapes named a supervisor — Kline — and a freighter. Before dawn the crew rows a borrowed skiff into the Port of Los Angeles."],
+		["res://assets/ui/mission_m2.jpg", "Otis: \"Medicine for a clinic. That's what we're stealing back? ...Huh. Feels different than I figured.\""]],
+	3: [["res://assets/ui/ch_m3.jpg", "Chicago. Days after the police raid that killed Fred Hampton, the South Side chapter still opens its kitchens at seven."],
+		["res://assets/ui/mission_m3.jpg", "Otis counts the envelope, then slides it back across the table. \"Keep it, Captain. Buy the kids some eggs.\""]],
+}
 
 const MISSIONS := {
 	1: {

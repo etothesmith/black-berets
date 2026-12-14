@@ -163,7 +163,15 @@ func say(who: String, text: String, t := 3.0, col := Color(0.95, 0.9, 0.8)) -> v
 	var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.custom_minimum_size = Vector2(700, 0); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("normal_font_size", 22)
 	l.text = ("[color=#%s][b]%s[/b][/color]  " % [col.to_html(false), who] if who != "" else "") + text
-	p.add_child(l); comms.add_child(p)
+	if who == "CAPTAIN":
+		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic := TextureRect.new(); pic.texture = load("res://assets/ui/portrait_overlord.png"); pic.custom_minimum_size = Vector2(64, 64)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.custom_minimum_size = Vector2(630, 0)
+		hb.add_child(pic); hb.add_child(l); p.add_child(hb)
+	else:
+		p.add_child(l)
+	comms.add_child(p)
 	while comms.get_child_count() > 4: comms.get_child(0).queue_free(); comms.remove_child(comms.get_child(0))
 	var tw := p.create_tween(); tw.tween_interval(t); tw.tween_property(p, "modulate:a", 0.0, 0.6); tw.tween_callback(p.queue_free)
 
@@ -252,7 +260,13 @@ func show_briefing() -> void:
 	var hist := RichTextLabel.new(); hist.bbcode_enabled = true; hist.fit_content = true; hist.custom_minimum_size = Vector2(950, 0)
 	hist.add_theme_font_size_override("normal_font_size", 20); hist.add_theme_font_size_override("bold_font_size", 20)
 	hist.text = "[color=#bcd7ff]" + M.history + "[/color]"; inner.add_child(hist)
-	var go := _btn("BEGIN MISSION", func(): game.start(), 360, 76, Color(0.45, 0.12, 0.08, 0.95)); go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var go := _btn("BEGIN MISSION", func():
+		if Campaign.CHAPTERS.has(Campaign.current) and not Campaign.chapter_seen.get(Campaign.current, false):
+			Campaign.chapter_seen[Campaign.current] = true
+			brief.visible = false
+			story(Campaign.CHAPTERS[Campaign.current], func(): game.start())
+		else:
+			game.start(), 360, 76, Color(0.45, 0.12, 0.08, 0.95)); go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(go)
 
 func hide_briefing() -> void:
@@ -358,3 +372,58 @@ func toggle_pause() -> void:
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE: toggle_pause()
+
+
+# ------------------------------------------------------------------ title screen & story panels
+func show_title(next: Callable) -> void:
+	var t := Control.new(); t.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(t)
+	var bg := TextureRect.new(); bg.texture = load("res://assets/ui/title.jpg"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.add_child(bg)
+	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.35); shade.set_anchors_preset(Control.PRESET_FULL_RECT); t.add_child(shade)
+	var v := VBoxContainer.new(); v.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.position = Vector2(-400, -330); v.size = Vector2(800, 300); v.add_theme_constant_override("separation", 6); t.add_child(v)
+	var a := Label.new(); a.text = "BLACK BERETS"; a.add_theme_font_size_override("font_size", 96); a.add_theme_color_override("font_color", GOLD)
+	a.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); a.add_theme_constant_override("outline_size", 18); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(a)
+	var b := Label.new(); b.text = "SURVIVAL PENDING REVOLUTION"; b.add_theme_font_size_override("font_size", 30); b.add_theme_color_override("font_color", Color(0.95, 0.9, 0.82))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); b.add_theme_constant_override("outline_size", 10); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(b)
+	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 24); v.add_child(sp)
+	var play := _btn("PLAY", func(): t.queue_free(); next.call(), 320, 76, Color(0.45, 0.12, 0.08, 0.95)); play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(play)
+	bg.pivot_offset = get_viewport().get_visible_rect().size * 0.5
+	var tw := bg.create_tween().set_loops(); tw.tween_property(bg, "scale", Vector2(1.06, 1.06), 14.0); tw.tween_property(bg, "scale", Vector2(1.0, 1.0), 14.0)
+
+## Illustrated story panels: slow push-in on each painting, typed caption, tap to advance.
+func story(panels: Array, done: Callable) -> void:
+	var s := Control.new(); s.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(s)
+	var black := ColorRect.new(); black.color = Color(0, 0, 0); black.set_anchors_preset(Control.PRESET_FULL_RECT); s.add_child(black)
+	var img := TextureRect.new(); img.set_anchors_preset(Control.PRESET_FULL_RECT); img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; s.add_child(img)
+	var vs := get_viewport().get_visible_rect().size
+	img.pivot_offset = vs * 0.5
+	var cap := PanelContainer.new(); cap.add_theme_stylebox_override("panel", _style(Color(0.04, 0.03, 0.03, 0.86), GOLD, 10))
+	cap.position = Vector2(vs.x * 0.08, vs.y - 190); cap.size = Vector2(vs.x * 0.84, 150); s.add_child(cap)
+	var txt := RichTextLabel.new(); txt.bbcode_enabled = true; txt.fit_content = true; txt.add_theme_font_size_override("normal_font_size", 28)
+	txt.custom_minimum_size = Vector2(vs.x * 0.8, 110); cap.add_child(txt)
+	var hint := Label.new(); hint.text = "tap to continue"; hint.add_theme_font_size_override("font_size", 18); hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	hint.position = Vector2(vs.x * 0.5 - 70, vs.y - 34); s.add_child(hint)
+	var skip := _btn("SKIP", func(): pass, 120, 52, Color(0.1, 0.1, 0.12, 0.85)); skip.position = Vector2(vs.x - 150, 24); s.add_child(skip)
+	var state := {"i": -1, "tw": null}
+	var show_next := func(self_ref: Callable) -> void:
+		state.i += 1
+		if state.i >= panels.size():
+			var fo := s.create_tween(); fo.tween_property(s, "modulate:a", 0.0, 0.4); fo.tween_callback(func(): s.queue_free(); done.call())
+			return
+		img.texture = load(panels[state.i][0])
+		img.scale = Vector2(1.0, 1.0); img.modulate.a = 0.0
+		var t2 := s.create_tween(); t2.tween_property(img, "modulate:a", 1.0, 0.5)
+		var drift := s.create_tween(); drift.tween_property(img, "scale", Vector2(1.08, 1.08), 9.0)
+		txt.text = panels[state.i][1]; txt.visible_ratio = 0.0
+		var ty := s.create_tween(); ty.tween_property(txt, "visible_ratio", 1.0, 0.025 * str(panels[state.i][1]).length())
+		Sfx.ui("tick", -14.0)
+	var adv := func() -> void:
+		if txt.visible_ratio < 1.0: txt.visible_ratio = 1.0
+		else: show_next.call(show_next)
+	black.gui_input.connect(func(ev): if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed): adv.call())
+	img.gui_input.connect(func(ev): if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed): adv.call())
+	skip.pressed.connect(func(): state.i = panels.size() - 1; show_next.call(show_next))
+	show_next.call(show_next)
