@@ -12,6 +12,8 @@ func _ready():
 		ap.play(anim); ap.seek(0.5,true)
 	print("build ms ", Time.get_ticks_msec()-t0)
 	var cam := Camera3D.new(); add_child(cam); cam.fov=30; cam.position=Vector3(0,1.0,keys.size()*0.9/ (2*tan(deg_to_rad(15))*1.77)+1.5); cam.look_at(Vector3(0,0.9,0))
+	if args.size() > 3 and args[3] == "face":
+		cam.fov = 12; cam.position = Vector3(0.25, 1.62, 2.2); cam.look_at(Vector3(0, 1.55, 0))
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size=Vector2(30,30); g.mesh=pm; add_child(g)
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
