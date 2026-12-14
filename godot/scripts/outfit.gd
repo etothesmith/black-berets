@@ -190,17 +190,78 @@ static func _coat(key: String, sk: Skeleton3D) -> void:
 	var L: Dictionary = LOOK[key]
 	if not L.has("coat") or not _bodyinfo.has(key): return
 	var bi: Dictionary = _bodyinfo[key]
-	var pb := sk.find_bone("pelvis")
 	var g := _globals(sk, {})
+	var bones := ["pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r"]
+	var bidx := []
+	for b in bones: bidx.append(sk.find_bone(b))
+	var pc: Vector3 = (g[bidx[0]] as Transform3D).origin
+	var top := pc.y + 0.16; var bot: float = L.cl
+	var knee_l: float = (g[bidx[3]] as Transform3D).origin.y
+	var rx: float = bi.hw + 0.014; var rz: float = bi.hd + 0.024
+	var rows := 9; var cols := 28
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var UV := PackedVector2Array(); var CC := PackedColorArray()
+	var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array()
+	for r in rows + 1:
+		var t := float(r) / rows                      # 0 = waist, 1 = hem
+		var y: float = lerp(top, bot, t)
+		var flare := 1.0 + 0.4 * t * t
+		for c in cols + 1:
+			var a := TAU * float(c) / cols
+			var sx := sin(a); var cz := cos(a)
+			var p := Vector3(pc.x + sx * rx * flare, y, pc.z + cz * rz * flare * (1.0 + 0.12 * t * abs(cz)))
+			# soft vertical folds that deepen toward the hem, shaded through the normals
+			var fold := sin(a * 7.0) * 0.35 * t
+			var n := Vector3(sx, -0.12 * t, cz).rotated(Vector3.UP, fold).normalized()
+			p += Vector3(sx, 0, cz) * sin(a * 7.0) * 0.012 * t
+			V.append(p); N.append(n); UV.append(Vector2(float(c) / cols, t))
+			var shade := 1.0 - 0.18 * t - 0.08 * (0.5 + 0.5 * sin(a * 7.0)) * t
+			CC.append(Color(shade, shade, shade))
+			# skin: hips at the waist, then the thigh on that side (front/back split both ways)
+			var side := clampf(sx * 1.6, -1.0, 1.0)   # +1 = character's left
+			var leg = smoothstep(0.05, 0.9, t) * (0.6 + 0.25 * max(0.0, cz))
+			var below := smoothstep(0.85, 1.0, t) * float(y < knee_l + 0.05)
+			var wl = leg * (0.5 + 0.5 * side) * (1.0 - below); var wr = leg * (0.5 - 0.5 * side) * (1.0 - below)
+			var cl = leg * (0.5 + 0.5 * side) * below; var cr = leg * (0.5 - 0.5 * side) * below
+			var wp = 1.0 - leg
+			# the four strongest of five, normalised
+			var pairs := [[0, wp], [1, wl], [2, wr], [3, cl], [4, cr]]
+			pairs.sort_custom(func(x, y2): return x[1] > y2[1])
+			var tot := 0.0
+			for k in 4: tot += pairs[k][1]
+			for k in 4:
+				B.append(pairs[k][0]); W.append(pairs[k][1] / max(tot, 0.0001))
+	for r in rows:
+		for c in cols:
+			var a0 := r * (cols + 1) + c; var a1 := a0 + 1; var b0 := a0 + cols + 1; var b1 := b0 + 1
+			I.append_array([a0, b0, a1, a1, b0, b1])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = UV; arr[Mesh.ARRAY_COLOR] = CC
+	arr[Mesh.ARRAY_BONES] = B; arr[Mesh.ARRAY_WEIGHTS] = W; arr[Mesh.ARRAY_INDEX] = I
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var skin := Skin.new()
+	for k in bones.size():
+		skin.add_named_bind(bones[k], (g[bidx[k]] as Transform3D).affine_inverse())
+	var mi := MeshInstance3D.new(); mi.mesh = am; mi.skin = skin; mi.name = "Coat"
+	var mat := _hmat(L.coat, 0.85); mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# a little fabric life: darker toward the hem, a placket line down the front
+	mat.albedo_color = L.coat; mat.vertex_color_use_as_albedo = true; mat.roughness = 0.9
+	mi.material_override = mat
+	sk.add_child(mi); mi.skeleton = NodePath("..")
+	# a belt over the waist seam, trench-coat style
+	var belt := MeshInstance3D.new(); var bcm := CylinderMesh.new(); bcm.top_radius = 1.0; bcm.bottom_radius = 1.0; bcm.height = 0.055; bcm.radial_segments = 28
+	bcm.cap_top = false; bcm.cap_bottom = false; belt.mesh = bcm
+	var bmat := _hmat((L.coat as Color).darkened(0.35), 0.6); bmat.cull_mode = BaseMaterial3D.CULL_DISABLED; belt.material_override = bmat
+	var batt := BoneAttachment3D.new(); batt.bone_name = "pelvis"; sk.add_child(batt)
+	var bh := Node3D.new(); batt.add_child(bh)
+	bh.transform = (g[bidx[0]] as Transform3D).affine_inverse() * Transform3D(Basis().scaled(Vector3(rx + 0.012, 1.0, rz + 0.012)), Vector3(pc.x, top - 0.01, pc.z))
+	bh.add_child(belt)
+	# front placket / opening line
+	var pl := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(0.025, top - bot, 0.01); pl.mesh = pm
+	pl.material_override = _hmat((L.coat as Color).darkened(0.45), 0.8)
 	var att := BoneAttachment3D.new(); att.bone_name = "pelvis"; sk.add_child(att)
-	var top := 1.0; var bot: float = L.cl
-	var r0: float = max(bi.hw, bi.hd) + 0.02
-	var m := _cyl(r0, r0 * 1.32, top - bot)
-	m.cap_top = false; m.cap_bottom = false
-	var node := Node3D.new(); att.add_child(node)
-	node.transform = (g[pb] as Transform3D).affine_inverse() * Transform3D(Basis(), Vector3(0, (top + bot) * 0.5, 0))
-	var mat := _hmat(L.coat, 0.9); mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_part(node, m, mat, Vector3.ZERO, Vector3(bi.hw / max(bi.hw, bi.hd) + 0.05, 1.0, bi.hd / max(bi.hw, bi.hd) + 0.12))
+	var hold := Node3D.new(); att.add_child(hold)
+	hold.transform = (g[bidx[0]] as Transform3D).affine_inverse() * Transform3D(Basis(), Vector3(pc.x, (top + bot) * 0.5 + 0.05, pc.z + rz * 1.02))
+	hold.add_child(pl)
 
 ## Hats and hair volumes, fitted to this body's head and riding the Head bone.
 static func _headwear(key: String, ck: String, sk: Skeleton3D) -> void:
@@ -377,8 +438,9 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 		var segs := {}
 		if fit != "none":
 			for sd in ["_l", "_r"]:
-				segs["thigh" + sd] = [bpos.call("thigh" + sd), bpos.call("calf" + sd), 0.0 if fit == "tight" else 0.082]
-				segs["calf" + sd] = [bpos.call("calf" + sd), bpos.call("foot" + sd), 0.0 if fit == "tight" else 0.072]
+				var coated: bool = LOOK.get(key, {}).has("coat")
+				segs["thigh" + sd] = [bpos.call("thigh" + sd), bpos.call("calf" + sd), 0.0 if (fit == "tight" or coated) else 0.082]
+				segs["calf" + sd] = [bpos.call("calf" + sd), bpos.call("foot" + sd), 0.0 if fit == "tight" else (0.06 if coated else 0.072)]
 				segs["upperarm" + sd] = [bpos.call("upperarm" + sd), bpos.call("lowerarm" + sd), 0.0 if fit == "tight" else 0.055]
 				segs["lowerarm" + sd] = [bpos.call("lowerarm" + sd), bpos.call("hand" + sd), 0.0 if fit == "tight" else 0.047]
 		var head_top := 0.0
