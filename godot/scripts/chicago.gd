@@ -28,6 +28,8 @@ func build() -> void:
 	_neighbors()
 	lv.dress.rain([Vector4(14, 10, 40, 32), Vector4(46, 10, 64, 30)])
 	_spawns()
+	if Gfx.high():
+		for r in lv.rooms: (r.light as OmniLight3D).light_energy *= 1.35
 
 func _environment() -> void:
 	var we := WorldEnvironment.new(); var e := Environment.new()
@@ -38,7 +40,7 @@ func _environment() -> void:
 	e.fog_enabled = true; e.fog_light_color = Color(0.3, 0.33, 0.4); e.fog_density = 0.01
 	e.glow_enabled = true; e.glow_intensity = 0.55; e.glow_bloom = 0.04
 	Gfx.upgrade(e, true)
-	if Gfx.high(): e.volumetric_fog_density = 0.016; e.volumetric_fog_albedo = Color(0.7, 0.74, 0.82)
+	if Gfx.high(): e.volumetric_fog_density = 0.009; e.volumetric_fog_albedo = Color(0.7, 0.74, 0.82); e.ambient_light_energy = 0.65
 	we.environment = e; lv.add_child(we)
 	var sky := DirectionalLight3D.new(); sky.rotation_degrees = Vector3(-50, 25, 0)
 	sky.light_color = Color(0.7, 0.75, 0.9); sky.light_energy = 0.4; sky.shadow_enabled = true
