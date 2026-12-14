@@ -92,6 +92,7 @@ func setup(g: Node, lv: Level, t: String, k: String, pos: Vector3, y: float) -> 
 	else:
 		_make_marker()
 	play("Idle", 0.0)
+	if team == "enemy": _make_aware()
 
 func _attach_gun(name: String) -> void:
 	var ba := BoneAttachment3D.new(); ba.bone_name = "hand_r"; skel.add_child(ba)
@@ -125,6 +126,39 @@ func _make_marker() -> void:
 	marker = Label3D.new(); marker.position.y = 2.25; marker.font_size = 52; marker.pixel_size = 0.005
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; marker.no_depth_test = true; marker.outline_size = 14
 	marker.text = ""; add_child(marker)
+
+var aware: Label3D
+var _aware_pop := 0.0
+var _last_state := -1
+func _make_aware() -> void:
+	aware = Label3D.new(); aware.position.y = 2.45; aware.font_size = 96; aware.pixel_size = 0.006
+	aware.billboard = BaseMaterial3D.BILLBOARD_ENABLED; aware.no_depth_test = true; aware.outline_size = 22
+	aware.outline_modulate = Color(0, 0, 0, 0.85); aware.text = ""; aware.render_priority = 10
+	add_child(aware)
+
+## Shadow Tactics-style awareness: a "?" that fills from white to amber as suspicion grows,
+## a red "!" that pops when he spots you.
+func _update_aware(dt: float) -> void:
+	if aware == null: return
+	if not active_enemy():
+		aware.text = ""; return
+	var s := int(state)
+	if s != _last_state:
+		if state in [S.ALERT, S.ALARM_RUN] and _last_state not in [S.ALERT, S.ALARM_RUN]:
+			_aware_pop = 1.0
+			Sfx.at("ui_error", eye(), -8.0, 0.05)
+		_last_state = s
+	_aware_pop = max(0.0, _aware_pop - dt * 2.5)
+	var sc := 1.0 + _aware_pop * 0.8
+	if state in [S.ALERT, S.ALARM_RUN]:
+		aware.text = "!"; aware.modulate = Color(1, 0.18, 0.12)
+	elif suspicion > 0.05 or state in [S.SUSPICIOUS, S.SEARCH]:
+		var k := clampf(suspicion, 0.0, 1.0)
+		aware.text = "?"; aware.modulate = Color(1, 1, 1).lerp(Color(1, 0.72, 0.1), k)
+		sc *= 0.7 + 0.5 * k
+	else:
+		aware.text = ""
+	aware.scale = Vector3.ONE * sc
 
 func _make_cone() -> void:
 	cone = MeshInstance3D.new(); cone_mesh = ImmediateMesh.new(); cone.mesh = cone_mesh
@@ -250,6 +284,7 @@ func hears(u: Unit) -> bool:
 
 # ------------------------------------------------------------------ main loop
 func _process(dt: float) -> void:
+	_update_aware(dt)
 	if game == null or game.paused: return
 	fire_cd -= dt; shout_t -= dt; order_lock -= dt
 	if state == S.DOWN:
@@ -512,15 +547,16 @@ func _update_cone(dt: float) -> void:
 	cone.visible = active_enemy()
 	if _cone_t > 0.0 or not cone.visible: return
 	_cone_t = 0.1
-	var col := Color(1, 1, 0.85, 0.22)
-	if state == S.SUSPICIOUS or state == S.SEARCH or suspicion > 0.25: col = Color(1, 0.85, 0.2, 0.2)
-	if state in [S.ALERT, S.ALARM_RUN]: col = Color(1, 0.2, 0.15, 0.24)
+	var col := Color(0.45, 0.95, 1.0, 0.3)
+	if state == S.SUSPICIOUS or state == S.SEARCH or suspicion > 0.25: col = Color(1, 0.8, 0.15, 0.34)
+	if state in [S.ALERT, S.ALARM_RUN]: col = Color(1, 0.18, 0.12, 0.36)
 	var o := position + Vector3(0, 0.12, 0)
 	var rng := 13.0
 	var n := 14; var half := deg_to_rad(55.0)
 	cone_mesh.clear_surfaces()
 	cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var prev := Vector3.ZERO
+	var prev_n := Vector3.ZERO
 	for i in range(n + 1):
 		var a := yaw - half + 2.0 * half * float(i) / n
 		var dir := Vector3(sin(a), 0, cos(a))
@@ -528,9 +564,19 @@ func _update_cone(dt: float) -> void:
 		var hit: Dictionary = game.ray(o + Vector3(0, 1.0, 0), o + Vector3(0, 1.0, 0) + dir * rng)
 		if not hit.is_empty(): r = (hit.position - (o + Vector3(0, 1.0, 0))).length()
 		var p := o + dir * r
+		var pn = o + dir * min(r, rng * 0.62)
 		if i > 0:
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.6)); cone_mesh.surface_add_vertex(o)
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.35)); cone_mesh.surface_add_vertex(prev)
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.35)); cone_mesh.surface_add_vertex(p)
-		prev = p
+			# near band: solid (crouching won't hide you here)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.7)); cone_mesh.surface_add_vertex(o)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.1)); cone_mesh.surface_add_vertex(prev_n)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.1)); cone_mesh.surface_add_vertex(pn)
+			# far band: faint (crouch here and he won't see you)
+			if r > rng * 0.62 + 0.05 or prev.distance_to(o) > rng * 0.62 + 0.05:
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(prev_n)
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(prev)
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(pn)
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(pn)
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(prev)
+				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(p)
+		prev = p; prev_n = pn
 	cone_mesh.surface_end()

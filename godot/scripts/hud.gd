@@ -243,3 +243,40 @@ func show_end(win: bool, rows: Array, score: int) -> void:
 	var s := Label.new(); s.text = "SCORE %d   ·   RATING %s" % [score, grade]; s.add_theme_font_size_override("font_size", 34); s.add_theme_color_override("font_color", GOLD); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
 	var again := _btn("PLAY AGAIN", func(): game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95)); again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(again)
+
+
+## Big centred stamp for SWAT beats ("LOBBY — CLEAR").
+func stamp(text: String) -> void:
+	var l := Label.new(); l.text = text
+	l.add_theme_font_size_override("font_size", 46)
+	l.add_theme_color_override("font_color", Color(0.55, 1.0, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); l.add_theme_constant_override("outline_size", 12)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP); l.position.y = 150
+	l.size = Vector2(900, 60); l.position.x = -450
+	add_child(l)
+	l.pivot_offset = Vector2(450, 30); l.scale = Vector2(1.6, 1.6); l.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(1.4)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+
+## Lower-third title card for the opening shot.
+func title_card(title: String, sub: String) -> void:
+	var box := VBoxContainer.new(); add_child(box)
+	box.position = Vector2(60, get_viewport().get_visible_rect().size.y * 0.42)
+	var bar := ColorRect.new(); bar.color = GOLD; bar.custom_minimum_size = Vector2(120, 5); box.add_child(bar)
+	var t := Label.new(); t.text = title; t.add_theme_font_size_override("font_size", 64)
+	t.add_theme_color_override("font_color", Color(0.97, 0.93, 0.85))
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); t.add_theme_constant_override("outline_size", 10)
+	box.add_child(t)
+	var st := Label.new(); st.text = sub; st.add_theme_font_size_override("font_size", 28)
+	st.add_theme_color_override("font_color", GOLD); box.add_child(st)
+	box.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(box, "modulate:a", 1.0, 0.6)
+	tw.tween_interval(3.0)
+	tw.tween_property(box, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(box.queue_free)

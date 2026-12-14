@@ -79,6 +79,7 @@ func _ready() -> void:
 		if a.begins_with("out="):
 			var sh = load("res://scripts/shotter.gd").new(); add_child(sh)
 		if a.begins_with("cam="):
+			test_cam = true
 			var v := a.substr(4).split(",")
 			piv = Vector3(float(v[0]), 0, float(v[1])); _piv_s = piv
 			if v.size() > 2: cam_dist = float(v[2])
@@ -96,6 +97,20 @@ func start() -> void:
 	paused = false; started = true
 	hud.hide_briefing()
 	Sfx.start_music(); Sfx.ui("ui_confirm", -4.0)
+	# opening shot: sweep down Central Avenue past Sutter Printing to the crew
+	var home := piv
+	if test_cam or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("cam=")):
+		_brief_now(); return
+	piv = Vector3(52, 0, 14); _piv_s = piv; var d0 := cam_dist; cam_dist = d0 * 1.35
+	hud.title_card("CENTRAL AVENUE", "Los Angeles  ·  December 8, 1969  ·  11:40 PM")
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "piv", Vector3(34, 0, 16), 2.2)
+	tw.tween_property(self, "piv", home, 2.6)
+	tw.parallel().tween_property(self, "cam_dist", d0, 2.6)
+	get_tree().create_timer(4.4).timeout.connect(_brief_now)
+
+var test_cam := false
+func _brief_now() -> void:
 	hud.say("CAPTAIN", "HALBERD's been taping our phones from Sutter Printing. Get the tapes, get our neighbors out. Arrests, not bodies.", 7.0)
 	_update_objectives()
 
@@ -336,6 +351,8 @@ func _check_room(room: Dictionary) -> void:
 	room.cleared = true
 	var speaker := _closest(crew.filter(func(u): return u.alive()), Vector3(room.rect.get_center().x, 0, room.rect.get_center().y))
 	msg_crew(speaker, "%s clear!" % room.name)
+	hud.stamp("%s  —  CLEAR" % room.name.to_upper())
+	Sfx.ui("ui_confirm", -3.0)
 
 func _flashbang(from: Vector3, at: Vector3) -> void:
 	var fb := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.04; cm.bottom_radius = 0.04; cm.height = 0.14
