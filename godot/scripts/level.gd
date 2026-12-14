@@ -175,6 +175,7 @@ func prop(path: String, pos: Vector3, rot_y := 0.0, scale := 1.0, block := true,
 	add_child(n)
 	if path.contains("furniture"): _period_tint(n)
 	if path.contains("/cars/") and not path.contains("police") and not path.contains("taxi"): _car_paint(n)
+	if path.contains("/cars60/"): _car60_paint(n)
 	if block:
 		var aabb := _aabb(n)
 		var fx: float = foot.x if foot.x > 0.0 else aabb.size.x
@@ -229,6 +230,23 @@ func _car_paint(n: Node3D) -> void:
 
 static var _cs: Shader
 ## Repaints the saturated body colour of a texture-atlas car, keeps glass, chrome and tyres.
+## Period paint on the modeled cars: recolours the "Paint" surface, glossy with clear coat.
+func _car60_paint(n: Node3D) -> void:
+	var pc: Color = CAR_PAINT[_car_i % CAR_PAINT.size()]; _car_i += 1
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		for i in mi.mesh.get_surface_count():
+			var mat = mi.mesh.surface_get_material(i)
+			if mat is StandardMaterial3D:
+				var nm: String = mat.resource_name
+				if nm == "Paint":
+					var mm: StandardMaterial3D = mat.duplicate(); mm.albedo_color = pc
+					mm.metallic = 0.3; mm.roughness = 0.28; mm.clearcoat_enabled = true; mm.clearcoat = 0.8
+					mi.set_surface_override_material(i, mm)
+				elif nm == "Glass":
+					var g: StandardMaterial3D = mat.duplicate(); g.roughness = 0.04; g.metallic_specular = 0.9
+					mi.set_surface_override_material(i, g)
+
 func _car_shader() -> Shader:
 	if _cs == null:
 		_cs = Shader.new()
@@ -468,17 +486,19 @@ func _props() -> void:
 	for p in [Vector3(39.5, 0, 22), Vector3(39.5, 0, 24), Vector3(44.5, 0, 22.5), Vector3(44.6, 0, 26.5)]:
 		prop(U % "pallet", p, 0, 1.4)
 		prop(F % "cardboardBoxClosed", p + Vector3(0, 0.3, 0), randf() * PI, 1.8, false)
-	prop(C % "van", Vector3(35, 0, 32), PI / 2, 1.3)
+	var C6 := "res://assets/cars60/%s.glb"
+	prop(C6 % "van", Vector3(35, 0, 32), PI / 2, 1.05)
 	dress.press(Vector3(39.9, 0, 27.6), 0.0)
 	dress.press(Vector3(44.9, 0, 24.4), -PI / 2)
 	dress.paper_stacks(Vector3(40.6, 0, 25.8), 4)
 	dress.poster(Vector3(38.13, 1.7, 26.0), PI / 2, Vector2(0.9, 1.2), Color(0.85, 0.8, 0.3), "COUNTER-PROGRAM\nLEAFLETS — RUSH")
 	# street: parked cars, a HALBERD sedan by the front door, dumpsters and barriers
-	prop(C % "sedan", Vector3(12, 0, 3.4), PI / 2, 1.25)
-	prop(C % "taxi", Vector3(47, 0, 3.4), -PI / 2, 1.25)
-	prop(C % "sedan", Vector3(30, 0, 6.7), -PI / 2, 1.25)
-	prop(C % "van", Vector3(56, 0, 6.6), -PI / 2, 1.25)
-	prop(C % "police", Vector3(-3, 0, 6.6), -PI / 2, 1.25)
+	prop(C6 % "sedan", Vector3(12, 0, 3.4), PI / 2, 1.0)
+	prop(C6 % "taxi", Vector3(47, 0, 3.4), -PI / 2, 1.0)
+	prop(C6 % "sedan", Vector3(30, 0, 6.7), -PI / 2, 1.0)
+	prop(C6 % "wagon", Vector3(21, 0, 6.7), -PI / 2, 1.0)
+	prop(C6 % "van", Vector3(56, 0, 6.6), -PI / 2, 1.05)
+	prop(C6 % "police", Vector3(-3, 0, 6.6), -PI / 2, 1.0)
 	prop(U % "detail-dumpster-closed", Vector3(20.9, 0, 26), PI / 2, 1.3)
 	prop(U % "detail-dumpster-open", Vector3(26, 0, 33.2), 0, 1.3)
 	prop(U % "detail-barrier-type-a", Vector3(21, 0, 11.5), PI / 2, 1.2)

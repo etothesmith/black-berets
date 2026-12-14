@@ -296,6 +296,10 @@ func _quay_details() -> void:
 	d.steam(Vector3(48, 0, 3))
 	for p in [Vector3(14, 0, 28.6), Vector3(70, 0, 28.6)]:
 		var r := d._node(p); d._cyl(r, Vector3(0, 0.1, 0), 0.5, 0.2, lv._m_color(Color(0.6, 0.5, 0.35), 0.9))
+	# HALBERD vehicles by Kline's trailer and the gate
+	lv.prop("res://assets/cars60/van.glb", Vector3(92.5, 0, 12.5), 0.0, 1.05)
+	lv.prop("res://assets/cars60/sedan.glb", Vector3(79.5, 0, 2.0), PI / 2, 1.0)
+	lv.prop("res://assets/cars60/wagon.glb", Vector3(10.0, 0, 2.5), PI / 2, 1.0)
 	# harbor gate in the east
 	lv.label("PORT OF LOS ANGELES · TERMINAL ISLAND", Vector3(60, 0.05, -2.5), 0.0, 90, Color(0.9, 0.85, 0.7))
 
