@@ -214,6 +214,8 @@ var squad_shout_t := 0.0
 var _rooms_announced := {}
 
 func _ready() -> void:
+	if "m0" in OS.get_cmdline_user_args(): Campaign.current = 0
+	if "m1" in OS.get_cmdline_user_args(): Campaign.current = 1
 	if "m2" in OS.get_cmdline_user_args(): Campaign.current = 2
 	if "m3" in OS.get_cmdline_user_args(): Campaign.current = 3
 	if "m4" in OS.get_cmdline_user_args(): Campaign.current = 4
@@ -283,6 +285,8 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "autoplay_m0":
+			add_child(load("res://scripts/autoplay_m0.gd").new())
 		if a == "autoplay_m5":
 			add_child(load("res://scripts/autoplay_m5.gd").new())
 		if a == "autoplay_m4":
@@ -374,6 +378,15 @@ var tapes_node: Node3D
 func _make_tapes() -> void:
 	tapes_node = Node3D.new(); tapes_node.position = level.spawns.tapes; add_child(tapes_node)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.15, 0.12, 0.1); m.emission_enabled = true; m.emission = Color(1.0, 0.75, 0.2); m.emission_energy_multiplier = 0.6
+	if Campaign.current == 0:
+		# Captain Rhodes's stopwatch: chrome case, white face, a soft glow so it reads on the desk
+		var ch := StandardMaterial3D.new(); ch.albedo_color = Color(0.8, 0.8, 0.82); ch.metallic = 1.0; ch.roughness = 0.25
+		var face := StandardMaterial3D.new(); face.albedo_color = Color(0.95, 0.93, 0.85); face.emission_enabled = true; face.emission = Color(1, 0.95, 0.8); face.emission_energy_multiplier = 0.5
+		var c0 := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.11; cy.bottom_radius = 0.11; cy.height = 0.04; c0.mesh = cy; c0.material_override = ch; c0.position.y = 0.03; tapes_node.add_child(c0)
+		var f0 := MeshInstance3D.new(); var cf := CylinderMesh.new(); cf.top_radius = 0.09; cf.bottom_radius = 0.09; cf.height = 0.01; f0.mesh = cf; f0.material_override = face; f0.position.y = 0.055; tapes_node.add_child(f0)
+		var k0 := MeshInstance3D.new(); var kb := BoxMesh.new(); kb.size = Vector3(0.04, 0.03, 0.06); k0.mesh = kb; k0.material_override = ch; k0.position = Vector3(0, 0.03, -0.14); tapes_node.add_child(k0)
+		var l0 := OmniLight3D.new(); l0.light_color = Color(1, 0.9, 0.7); l0.light_energy = 0.7; l0.omni_range = 1.6; l0.position.y = 0.5; tapes_node.add_child(l0)
+		return
 	if Campaign.current == 2:
 		var w := StandardMaterial3D.new(); w.albedo_color = Color(0.9, 0.9, 0.86); w.emission_enabled = true; w.emission = Color(1, 0.9, 0.7); w.emission_energy_multiplier = 0.3
 		var c := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.6, 0.35, 0.4); c.mesh = bm; c.material_override = w; c.position.y = 0.17; tapes_node.add_child(c)

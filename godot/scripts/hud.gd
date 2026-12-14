@@ -149,7 +149,7 @@ func set_view(v: String) -> void:
 	squad_box.visible = true
 
 func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
-	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970"}.get(Campaign.current, "")]
+	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {0: "WEST OAKLAND · SPRING 1969", 1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969", 5: "HARLEM · FEB 1970"}.get(Campaign.current, "")]
 	for l in lines:
 		if l[1] == "—": continue
 		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])
@@ -249,7 +249,8 @@ func show_briefing() -> void:
 		var on: bool = k == Campaign.current
 		var tb := _btn("%d · %s" % [k, Campaign.MISSIONS[k].title.to_upper()], func():
 			if Campaign.current != k:
-				Campaign.current = k; game.get_tree().reload_current_scene(), 300, 48, Color(0.45, 0.12, 0.08, 0.95) if on else Color(0.12, 0.12, 0.14, 0.9))
+				Campaign.current = k; game.get_tree().reload_current_scene(), 158, 56, Color(0.45, 0.12, 0.08, 0.95) if on else Color(0.12, 0.12, 0.14, 0.9))
+		tb.add_theme_font_size_override("font_size", 15); tb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tb.custom_minimum_size = Vector2(158, 56)
 		tabs.add_child(tb)
 	var st := Label.new(); st.text = M.place; st.add_theme_font_size_override("font_size", 24); st.add_theme_color_override("font_color", GOLD); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
 	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22); b.add_theme_font_size_override("bold_font_size", 22)

@@ -2,7 +2,7 @@ class_name Campaign
 extends RefCounted
 ## Mission data. The level builder, objectives, briefing, radio and score all read from here.
 
-static var current := 1
+static var current := 0
 static var title_shown := false
 static var chapter_seen := {}
 
@@ -14,6 +14,8 @@ const PROLOGUE := [
 	["res://assets/ui/pro_poolhall.jpg", "She needs soldiers. In a pool hall on Seventh Street she finds three veterans who fight for pay. \"For now,\" says Deacon."],
 ]
 const CHAPTERS := {
+	0: [["res://assets/ui/ch_m0.jpg", "Three nights after the pool hall, Captain Rhodes drives the new hires to a lumberyard on Wood Street. Party volunteers wait inside with paint guns."],
+		["res://assets/ui/mission_m0.jpg", "CAPTAIN: \"Paint rounds tonight. If I see one splash of gold on your jacket, you don't get paid. Show me how contractors work.\""]],
 	1: [["res://assets/ui/ch_m1.jpg", "Los Angeles. The Party's office on Central Avenue has been bugged for months — from the print shop across the street."],
 		["res://assets/ui/mission_m1.jpg", "CAPTAIN: \"You're contractors. I'm paying you to bring back tapes and neighbors, not bodies. Understood?\""]],
 	2: [["res://assets/ui/ch_m2.jpg", "The tapes named a supervisor — Kline — and a freighter. Before dawn the crew rows a borrowed skiff into the Port of Los Angeles."],
@@ -27,6 +29,30 @@ const CHAPTERS := {
 }
 
 const MISSIONS := {
+	0: {
+		"title": "Lumberyard Drills",
+		"place": "West Oakland  ·  Spring 1969  ·  10:30 PM",
+		"brief_bg": "res://assets/ui/mission_m0.jpg",
+		"crew": [["hawk", "Deacon"], ["ghost", "Sol"], ["sparks", "Otis"]],
+		"captain": "Six Party volunteers are in that yard playing HALBERD, and every one of them is loaded with paint. I'll talk you through it. Then you're on your own.",
+		"story": "Captain [b]Ella Rhodes[/b] has hired three veterans — [b]Deacon[/b], [b]Sol[/b] and [b]Otis[/b] — to guard the Party's community programs. Before she sends them anywhere, she tests them in a West Oakland lumberyard at night. Volunteers play the guards. Everybody shoots paint. She will coach every move over the radio.",
+		"goals": "Learn to move, crouch and whistle · Take down and hide a sentry · Sol's sleeper round · Otis's charge · PLAN a two-man takedown · Bring back the stopwatch",
+		"pickup": "Bring back the Captain's stopwatch (foreman's office)",
+		"pickup_short": "Take the stopwatch",
+		"pickup_got": "Got her stopwatch. Says we're under nine minutes.",
+		"pickup_score": "Stopwatch recovered",
+		"charge_obj": "Paint-bomb the old sawmill (Otis)",
+		"charge_required": true,
+		"charge_marker": "OLD SAWMILL\n(Otis: plant charge)",
+		"charge_menu": "Otis: plant the paint charge",
+		"charge_quip": "Paint bombs? I was gonna use the real thing. ...Fine.",
+		"charge_stamp": "SAWMILL PAINTED",
+		"charge_done": "Old sawmill paint-bombed",
+		"charge_fail": "Old sawmill untouched",
+		"exfil": "Back out the gate on Wood Street",
+		"reinf": "The Captain sends in two more volunteers!",
+		"history": "[b]History file · Founding, the Ten-Point Program, and Free Breakfast.[/b] Huey P. Newton and Bobby Seale founded the Black Panther Party for Self-Defense in Oakland, California, in October 1966. Its Ten-Point Program called for jobs, decent housing, education, an end to police brutality and other basic needs. In January 1969 the Party began its Free Breakfast for Children Program at St. Augustine's Episcopal Church in West Oakland; within a year chapters were feeding thousands of children every school morning across the country.",
+	},
 	1: {
 		"title": "Central Avenue",
 		"place": "Los Angeles  ·  December 8, 1969  ·  11:40 PM",

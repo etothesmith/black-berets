@@ -4,7 +4,7 @@ class_name Outfit
 ## view it faces, and UVs are baked once per character key and cached. The result is an ordinary
 ## skinned mesh: all 86 animations play on it unchanged.
 
-const FEMALE := ["ghost", "veil", "veil_uniform", "wren", "civ1"]
+const FEMALE := ["ghost", "veil", "veil_uniform", "wren", "civ1", "overlord"]
 const PW := 512.0
 const PH := 1024.0
 
@@ -46,6 +46,7 @@ const LOOK := {
 	"sparks": {"skin": Color(0.25, 0.15, 0.09), "hair": Color(0.03, 0.025, 0.02), "hat": "watch", "hc": Color(0.16, 0.16, 0.17), "beard": true, "h": 1.07},
 	"drift": {"fit": "tight", "skin": Color(0.22, 0.13, 0.08), "hair": Color(0.03, 0.025, 0.02), "hat": "", "h": 1.05},
 	"veil": {"skin": Color(0.6, 0.4, 0.26), "coat": Color(0.62, 0.45, 0.28), "cl": 0.42, "hair": Color(0.04, 0.03, 0.025), "hat": "wrap", "hc": Color(0.78, 0.55, 0.16), "h": 1.04},
+	"overlord": {"skin": Color(0.38, 0.23, 0.15), "hair": Color(0.06, 0.05, 0.045), "hat": "beret", "hc": Color(0.04, 0.04, 0.045), "h": 1.03},
 	"wren": {"skin": Color(0.42, 0.26, 0.16), "coat": Color(0.9, 0.9, 0.88), "cl": 0.45, "hair": Color(0.05, 0.035, 0.025), "hat": "bun", "h": 0.99},
 	"guard": {"skin": Color(0.86, 0.68, 0.56), "hair": Color(0.25, 0.17, 0.1), "hat": "field", "hc": Color(0.22, 0.24, 0.19), "h": 1.06},
 	"officer": {"skin": Color(0.84, 0.66, 0.55), "hair": Color(0.25, 0.17, 0.1), "hat": "peaked", "hc": Color(0.08, 0.1, 0.17), "h": 1.06},
@@ -84,7 +85,14 @@ void fragment() {
 	float a = UV.x < 0.0 ? 0.0 : smoothstep(0.35, 0.85, t.a);
 	vec3 c = mix(base, t.rgb, a);
 	// legs never wear the drawing's hands (they hang against the thighs in the art)
-	if (leg > 0.5 && distance(t.rgb, pants) > 0.2) c = mix(pants, c, 0.15);
+	if (leg > 0.5) {
+		// skin reads as red over green and blue; trousers (olive, grey, denim, brown cloth) do not
+		float redness = (t.r - max(t.g, t.b)) / max(t.r, 0.02);
+		float skinlike = smoothstep(0.18, 0.32, redness) * smoothstep(0.08, 0.16, t.r - t.b);
+		float lp = max(dot(pants, vec3(0.3, 0.59, 0.11)), 0.02);
+		vec3 cloth = pants * clamp(dot(t.rgb, vec3(0.3, 0.59, 0.11)) / lp, 0.75, 1.15);
+		c = mix(c, cloth, max(skinlike, step(0.2, distance(t.rgb, pants)) * 0.85));
+	}
 	if (UV.x < -3.5) {
 		ALBEDO = shoe; ROUGHNESS = 0.45;
 	} else if (UV.x < -2.5) {

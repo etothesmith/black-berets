@@ -35,11 +35,13 @@ func setup(lv: Level, pos: Vector3, ax: String, lock: bool, nm: String, mat: Mat
 	cs.shape = sh; cs.position = Vector3(0.48, 1.075, 0); body.add_child(cs); panel.add_child(body)
 	body.set_meta("door", self)
 	# grid cells under the door
-	var a := global_position_from(Vector3(-0.5, 0, 0)); var b := global_position_from(Vector3(0.5, 0, 0))
-	for t in [0.1, 0.3, 0.5, 0.7, 0.9]:
-		var p: Vector3 = a.lerp(b, t)
-		var c := level.cell_of(p)
-		if not _cells.has(c): _cells.append(c)
+	# (both sides of the wall line: a wall on a cell boundary blocks the row on each side)
+	for off in [-0.12, 0.0, 0.12]:
+		var a := global_position_from(Vector3(-0.5, 0, off)); var b := global_position_from(Vector3(0.5, 0, off))
+		for t in [0.1, 0.3, 0.5, 0.7, 0.9]:
+			var p: Vector3 = a.lerp(b, t)
+			var c := level.cell_of(p)
+			if not _cells.has(c): _cells.append(c)
 	_apply_grid()
 
 func global_position_from(local: Vector3) -> Vector3:
