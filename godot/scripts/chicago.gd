@@ -89,7 +89,7 @@ func _el_tracks() -> void:
 	lv.box(Vector3(41, 6.1, 0), Vector3(110, 0.5, 3.6), M.steel, false, false)
 	lv.box(Vector3(41, 6.38, -0.7), Vector3(110, 0.08, 0.1), lv.mats.trim, false, false)
 	lv.box(Vector3(41, 6.38, 0.7), Vector3(110, 0.08, 0.1), lv.mats.trim, false, false)
-	lv.label("43RD  ▸  GREEN LINE", Vector3(30, 5.5, 1.85), PI, 50, Color(0.4, 0.85, 0.5))
+	lv.label("43RD · GREEN LINE", Vector3(30, 5.5, 1.85), PI, 50, Color(0.4, 0.85, 0.5))
 	# the train: four cars, lit windows
 	train = Node3D.new(); lv.add_child(train)
 	var body := lv._m_color(Color(0.55, 0.58, 0.5), 0.4, 0.5)

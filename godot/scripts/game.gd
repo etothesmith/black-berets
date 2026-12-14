@@ -195,7 +195,7 @@ func _ready() -> void:
 	for dg in level.spawns.get("dogs", []):
 		var d = Dog.new(); add_child(d); d.setup(self, level, dg[0], dg[1]); dogs.append(d)
 	if level.harbor:
-		charge_marker = Label3D.new(); charge_marker.text = "⚠ FUEL DUMP\n(Otis: plant charge)"; charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
+		charge_marker = Label3D.new(); charge_marker.text = "FUEL DUMP\n(Otis: plant charge)"; charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
 		charge_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; charge_marker.modulate = Color(1, 0.75, 0.3); charge_marker.outline_size = 10
 		charge_marker.position = level.spawns.charge_spot + Vector3(0, 3.0, 0); add_child(charge_marker)
 	select([crew[0]])

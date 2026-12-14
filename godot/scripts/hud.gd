@@ -72,7 +72,7 @@ func build() -> void:
 	root.add_child(tac_buttons)
 	var mb := _btn("MENU", func(): toggle_pause(), 110, 58, Color(0.08, 0.08, 0.1, 0.85))
 	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(640, -82); root.add_child(mb)
-	plan_btn = _btn("PLAN ⏸", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
+	plan_btn = _btn("PLAN", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
 	tac_buttons.add_child(plan_btn)
 	ability_btn = _btn("ABILITY", func(): game.use_ability(), 170, 64, Color(0.35, 0.25, 0.05, 0.92))
 	ability_btn.visible = false
@@ -276,7 +276,7 @@ func show_end(win: bool, rows: Array, score: int) -> void:
 	var again := _btn("PLAY AGAIN", func(): game.get_tree().reload_current_scene(), 300, 70, Color(0.22, 0.2, 0.2, 0.95))
 	row.add_child(again)
 	if win and Campaign.has_next():
-		var nx := _btn("NEXT MISSION  ▶", func(): Campaign.current += 1; game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95))
+		var nx := _btn("NEXT MISSION", func(): Campaign.current += 1; game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95))
 		row.add_child(nx)
 
 
@@ -331,7 +331,7 @@ func plan_mode(on: bool) -> void:
 		_plan_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _plan_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_plan_bar)
 	_plan_tint.visible = on; _plan_bar.visible = on
-	plan_btn.text = "GO!  ▶" if on else "PLAN ⏸"
+	plan_btn.text = "GO!" if on else "PLAN"
 	plan_btn.add_theme_stylebox_override("normal", _style(Color(0.15, 0.45, 0.2, 0.95) if on else Color(0.12, 0.2, 0.4, 0.92), GOLD if on else Color(1, 1, 1, 0.18)))
 
 

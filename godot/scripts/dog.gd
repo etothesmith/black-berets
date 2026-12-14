@@ -64,7 +64,7 @@ func _process(dt: float) -> void:
 			speed = 4.5
 			if position.distance_to(treat_at) < 0.7:
 				state = D.EAT; eat_t = 22.0; path = PackedVector3Array()
-				woof.text = "♥"; woof.modulate = Color(1, 0.7, 0.75)
+				woof.text = "nom nom"; woof.modulate = Color(1, 0.7, 0.75)
 		D.EAT:
 			eat_t -= dt
 			if eat_t <= 0.0:
