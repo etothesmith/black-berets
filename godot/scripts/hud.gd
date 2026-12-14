@@ -69,6 +69,8 @@ func build() -> void:
 	tac_buttons = VBoxContainer.new(); (tac_buttons as VBoxContainer).add_theme_constant_override("separation", 10)
 	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -454; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
 	root.add_child(tac_buttons)
+	var mb := _btn("MENU", func(): toggle_pause(), 110, 58, Color(0.08, 0.08, 0.1, 0.85))
+	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(640, -82); root.add_child(mb)
 	plan_btn = _btn("PLAN ⏸", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
 	tac_buttons.add_child(plan_btn)
 	tac_buttons.add_child(_btn("HANDS UP!", func(): game.shout(game.leader), 170, 64, Color(0.45, 0.12, 0.08, 0.9)))
@@ -322,3 +324,28 @@ func plan_mode(on: bool) -> void:
 	_plan_tint.visible = on; _plan_bar.visible = on
 	plan_btn.text = "GO!  ▶" if on else "PLAN ⏸"
 	plan_btn.add_theme_stylebox_override("normal", _style(Color(0.15, 0.45, 0.2, 0.95) if on else Color(0.12, 0.2, 0.4, 0.92), GOLD if on else Color(1, 1, 1, 0.18)))
+
+
+# ------------------------------------------------------------------ pause menu (Esc / ☰)
+var _pause: Control
+func toggle_pause() -> void:
+	if _pause:
+		_pause.queue_free(); _pause = null; game.paused = false; return
+	if brief or game.ended: return
+	game.paused = true
+	_pause = ColorRect.new(); (_pause as ColorRect).color = Color(0, 0, 0, 0.6); _pause.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(_pause)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.04, 0.03, 0.95), GOLD, 14))
+	p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -230; p.offset_right = 230; p.offset_top = -230; p.offset_bottom = 230; _pause.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); v.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(v)
+	var t := Label.new(); t.text = "PAUSED"; t.add_theme_font_size_override("font_size", 44); t.add_theme_color_override("font_color", GOLD); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	v.add_child(_btn("RESUME", func(): toggle_pause(), 380, 64, Color(0.1, 0.25, 0.14, 0.95)))
+	v.add_child(_btn("RESTART MISSION", func(): game.get_tree().reload_current_scene(), 380, 64))
+	v.add_child(_btn("MISSION SELECT", func(): game.get_tree().reload_current_scene(), 380, 64))
+	if Gfx.capable():
+		var gb: Button
+		gb = _btn("GRAPHICS: %s" % Gfx.tier().to_upper(), func():
+			Gfx.cycle(); gb.text = "GRAPHICS: %s (restart to apply)" % Gfx.tier().to_upper(), 380, 64, Color(0.12, 0.2, 0.4, 0.92))
+		v.add_child(gb)
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE: toggle_pause()

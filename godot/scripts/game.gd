@@ -69,6 +69,7 @@ func _ready() -> void:
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
+	Gfx.apply_viewport(get_viewport())
 	# soft character light riding the camera: lifts faces under hats in the close view
 	fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.88, 0.75); fill.light_energy = 0.0; fill.omni_range = 7.0
 	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
@@ -122,6 +123,8 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m3.gd").new())
 		if a == "autoplay_m2":
 			add_child(load("res://scripts/autoplay_m2.gd").new())
+		if a == "pausetest":
+			get_tree().create_timer(1.5).timeout.connect(func(): hud.toggle_pause())
 		if a == "carrytest":
 			get_tree().create_timer(1.0).timeout.connect(func():
 				var e = enemies[0]; e.go_down(false)
