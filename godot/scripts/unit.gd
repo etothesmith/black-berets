@@ -285,7 +285,7 @@ func hears(u: Unit) -> bool:
 # ------------------------------------------------------------------ main loop
 func _process(dt: float) -> void:
 	_update_aware(dt)
-	if game == null or game.paused: return
+	if game == null or game.paused or game.planning: return
 	fire_cd -= dt; shout_t -= dt; order_lock -= dt
 	if state == S.DOWN:
 		return

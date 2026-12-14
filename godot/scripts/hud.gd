@@ -9,6 +9,9 @@ var squad_box: HBoxContainer
 var obj_label: RichTextLabel
 var comms: VBoxContainer
 var menu_panel: PanelContainer
+var plan_btn: Button
+var _plan_tint: ColorRect
+var _plan_bar: Label
 var tac_buttons: Control
 var close_buttons: Control
 var stick: Control
@@ -63,8 +66,10 @@ func build() -> void:
 	refresh_squad()
 	# tactics buttons (right)
 	tac_buttons = VBoxContainer.new(); (tac_buttons as VBoxContainer).add_theme_constant_override("separation", 10)
-	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -380; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
+	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -454; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
 	root.add_child(tac_buttons)
+	plan_btn = _btn("PLAN ⏸", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
+	tac_buttons.add_child(plan_btn)
 	tac_buttons.add_child(_btn("HANDS UP!", func(): game.shout(game.leader), 170, 64, Color(0.45, 0.12, 0.08, 0.9)))
 	tac_buttons.add_child(_btn("CROUCH", func():
 		var c = not game.selected.any(func(u): return u.crouched)
@@ -280,3 +285,21 @@ func title_card(title: String, sub: String) -> void:
 	tw.tween_interval(3.0)
 	tw.tween_property(box, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(box.queue_free)
+
+
+## Showdown look: time frozen, cool tint, banner, PLAN becomes GO!
+func plan_mode(on: bool) -> void:
+	if _plan_tint == null:
+		_plan_tint = ColorRect.new(); _plan_tint.color = Color(0.1, 0.25, 0.55, 0.16)
+		_plan_tint.set_anchors_preset(Control.PRESET_FULL_RECT); _plan_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_plan_tint); move_child(_plan_tint, 0)
+		_plan_bar = Label.new(); _plan_bar.text = "SHOWDOWN · time frozen — one action per crew member, then GO!"
+		_plan_bar.add_theme_font_size_override("font_size", 28); _plan_bar.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+		_plan_bar.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); _plan_bar.add_theme_constant_override("outline_size", 8)
+		var vs := get_viewport().get_visible_rect().size
+		_plan_bar.position = Vector2((vs.x - 220) * 0.5 - 420, vs.y - 196); _plan_bar.size = Vector2(840, 40)
+		_plan_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _plan_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_plan_bar)
+	_plan_tint.visible = on; _plan_bar.visible = on
+	plan_btn.text = "GO!  ▶" if on else "PLAN ⏸"
+	plan_btn.add_theme_stylebox_override("normal", _style(Color(0.15, 0.45, 0.2, 0.95) if on else Color(0.12, 0.2, 0.4, 0.92), GOLD if on else Color(1, 1, 1, 0.18)))

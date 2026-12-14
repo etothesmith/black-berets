@@ -86,6 +86,15 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "plandemo":
+			get_tree().create_timer(1.5).timeout.connect(func():
+				toggle_plan()
+				var tgts := enemies.filter(func(e): return e.active_enemy())
+				select([crew[0]]); _cmd(crew[0], "MOVE", Vector3(26, 0, 8.8), func(): crew[0].move_to(Vector3(26, 0, 8.8)))
+				select([crew[1]]); _cmd(crew[1], "MOVE", Vector3(28, 0, 8.8), func(): crew[1].move_to(Vector3(28, 0, 8.8)))
+				select([crew[2]]); _cmd(crew[2], "FIRE", tgts[0], func(): print("PLAN FIRE"))
+				select([crew[3]]); _cmd(crew[3], "HANDS UP", crew[3].position + Vector3(4, 0, 3), func(): print("PLAN SHOUT"))
+				get_tree().create_timer(3.0).timeout.connect(func(): toggle_plan(); print("PLAN EXECUTED planning=", planning)))
 		if a == "autoplay": add_child(load("res://scripts/autoplay.gd").new())
 
 func _spawn(t: String, k: String, p: Vector3, y: float) -> Unit:
@@ -477,7 +486,8 @@ func _update_objectives() -> void:
 func _process(dt: float) -> void:
 	voice_t -= dt
 	_camera(dt)
-	if paused or ended: return
+	if planning: _plan_viz_tick()
+	if paused or ended or planning: return
 	time += dt
 	squad_shout_t -= dt
 	heat = max(0.0, heat - dt * 0.6)
@@ -617,6 +627,14 @@ func _tap(sp: Vector2) -> void:
 			if Vector2(d.position.x - gp.x, d.position.z - gp.z).length() < 0.9 and not d.broken:
 				_door_menu(d, sp); return
 		if selected.is_empty(): return
+		if planning:
+			var list := selected.filter(func(c): return c.can_act())
+			for i in list.size():
+				var c: Unit = list[i]
+				var off := Vector3.ZERO if list.size() == 1 else Vector3(cos(TAU * i / list.size()), 0, sin(TAU * i / list.size())) * 0.9
+				var dest: Vector3 = level.nearest_walkable(gp + off)
+				_cmd(c, "MOVE", dest, func(): c.order_lock = 999.0; c.state = Unit.S.MOVE; c.move_to(dest, hud.run_toggle))
+			return
 		order_move(gp, false)
 
 func _ground(o: Vector3, dir: Vector3):
@@ -632,6 +650,7 @@ func _tap_unit(u: Unit, sp: Vector2) -> void:
 			select([u])
 		return
 	var actor: Unit = _closest(selected.filter(func(c): return c.can_act()), u.position)
+	if planning and selected.size() >= 1: actor = selected[0] if selected[0].can_act() else actor
 	if actor == null: return
 	if u.team == "civ":
 		if u.state == Unit.S.HOSTAGE: hud.menu(sp, [["Free %s" % u.nick, func(): order_free(actor, u)]])
@@ -643,10 +662,73 @@ func _tap_unit(u: Unit, sp: Vector2) -> void:
 			actor.move_to(u.position + (actor.position - u.position).normalized() * 0.8, false, func():
 				actor.do_action("Fixing_Kneeling", 1.4, func(): u.set_meta("tied", true); arrests += 1; msg_crew(actor, "Cuffed while he's out."); _update_objectives()))])
 	elif u.active_enemy():
-		items.append(["HANDS UP! (shout)", func(): shout(actor)])
-		if u.state != Unit.S.ALERT: items.append(["Sneak up & knock out", func(): order_takedown(actor, u)])
-		items.append(["Open fire", func(): actor.order_lock = 999.0; actor.face(u.position); shoot(actor, u)])
+		items.append(["HANDS UP! (shout)", func(): _cmd(actor, "HANDS UP", u, func(): shout(actor))])
+		if u.state != Unit.S.ALERT: items.append(["Sneak up & knock out", func(): _cmd(actor, "KNOCK OUT", u, func(): order_takedown(actor, u))])
+		items.append(["Open fire", func(): _cmd(actor, "FIRE", u, func(): actor.order_lock = 999.0; actor.face(u.position); shoot(actor, u))])
 	if items.size() > 0: hud.menu(sp, items)
+
+# ------------------------------------------------------------------ showdown (plan & execute together)
+var planning := false
+var plan := {}          # Unit -> {kind, tgt, call, viz}
+
+func toggle_plan() -> void:
+	if ended or paused: return
+	if not planning:
+		planning = true; plan.clear()
+		for u in units: _anim_speed(u, 0.0)
+		hud.plan_mode(true); Sfx.ui("ui_select", -4.0); Sfx.duck(999.0)
+		if selected.is_empty(): select([crew[0]])
+	else:
+		_execute_plan()
+
+func _anim_speed(u: Unit, s: float) -> void:
+	var ap: AnimationPlayer = u.find_child("AnimationPlayer", true, false)
+	if ap: ap.speed_scale = s
+
+## Queue (or, outside a showdown, just run) one crew action.
+func _cmd(u: Unit, kind: String, tgt, c: Callable) -> void:
+	if not planning:
+		c.call(); return
+	if plan.has(u) and is_instance_valid(plan[u].viz): plan[u].viz.queue_free()
+	var viz := Node3D.new(); add_child(viz)
+	var lb := Label3D.new(); lb.text = "%s: %s" % [u.nick, kind]; lb.font_size = 56; lb.pixel_size = 0.009
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.no_depth_test = true; lb.outline_size = 12
+	lb.modulate = Color(0.75, 0.92, 1.0) if kind == "MOVE" else Color(1, 0.82, 0.35)
+	viz.add_child(lb)
+	var line := MeshInstance3D.new(); line.mesh = ImmediateMesh.new(); viz.add_child(line)
+	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = lb.modulate; lm.no_depth_test = true
+	line.material_override = lm
+	plan[u] = {"kind": kind, "tgt": tgt, "call": c, "viz": viz, "lb": lb, "line": line}
+	Sfx.ui("tick", -4.0)
+	# hand the selection on to the next crew member without an action, so planning flows
+	for c2 in crew:
+		if c2.can_act() and not plan.has(c2): select([c2]); return
+
+func _plan_viz_tick() -> void:
+	for u in plan:
+		var p: Dictionary = plan[u]
+		if not is_instance_valid(p.viz): continue
+		var to: Vector3 = (p.tgt as Unit).position if p.tgt is Unit else p.tgt
+		(p.lb as Label3D).position = to + Vector3(0, 2.6, 0)
+		var im: ImmediateMesh = (p.line as MeshInstance3D).mesh
+		im.clear_surfaces(); im.surface_begin(Mesh.PRIMITIVE_LINES)
+		var a: Vector3 = u.position + Vector3(0, 0.15, 0); var b := to + Vector3(0, 0.15, 0)
+		var segs := 14
+		for i in segs:   # dashed
+			if i % 2 == 0:
+				im.surface_add_vertex(a.lerp(b, float(i) / segs)); im.surface_add_vertex(a.lerp(b, float(i + 1) / segs))
+		im.surface_end()
+
+func _execute_plan() -> void:
+	planning = false
+	for u in units: _anim_speed(u, 1.0)
+	hud.plan_mode(false); Sfx.duck(0.0)
+	if plan.size() > 1: Sfx.at("vo_war_go_go_go", leader.eye() if leader else piv, 2.0, 0.02)
+	for u in plan:
+		var p: Dictionary = plan[u]
+		if is_instance_valid(p.viz): p.viz.queue_free()
+		if u.can_act(): (p.call as Callable).call()
+	plan.clear()
 
 func _door_menu(d: Door, sp: Vector2) -> void:
 	var items := []

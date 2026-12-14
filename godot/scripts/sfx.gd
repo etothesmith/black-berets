@@ -73,7 +73,7 @@ static func alarm(on: bool) -> void:
 	if me: me._alarm_target = 1.0 if on else 0.0
 
 static func duck(t: float) -> void:
-	if me: me._duck = max(me._duck, t)
+	if me: me._duck = t if t <= 0.0 or t > 100.0 else max(me._duck, t)
 
 static func stop_music() -> void:
 	if me:
