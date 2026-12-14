@@ -122,6 +122,16 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m3.gd").new())
 		if a == "autoplay_m2":
 			add_child(load("res://scripts/autoplay_m2.gd").new())
+		if a == "carrytest":
+			get_tree().create_timer(1.0).timeout.connect(func():
+				var e = enemies[0]; e.go_down(false)
+				var d = crew[0]; d.position = e.position + Vector3(-1.5, 0, 0)
+				order_carry(d, e)
+				get_tree().create_timer(3.5).timeout.connect(func():
+					print("CARRY d=", d.position, " e=", e.position, " off=", e._carry_off, " model=", e.model.position, " carrying=", d.carrying != null, " state=", Unit.S.keys()[d.state])
+					d.move_to(Vector3(20.0, 0, 8.8))
+					get_tree().create_timer(3.0).timeout.connect(func():
+						order_drop(d); print("DROPPED hidden=", e.hidden_body, " dark=", is_dark(e.position), " at ", e.position); if not "out=" in str(OS.get_cmdline_user_args()): get_tree().create_timer(1.0).timeout.connect(get_tree().quit))))
 		if a == "fueltest":
 			get_tree().create_timer(1.5).timeout.connect(_blow_fuel)
 		if a == "plandemo":
@@ -338,7 +348,7 @@ func order_treat(u: Unit, d: Dog) -> void:
 	var spot: Vector3 = level.nearest_walkable(d.position + (u.position - d.position).normalized() * 2.0)
 	var throw_from := func():
 		treats -= 1; _update_objectives()
-		u.face(spot); u.play_once("Interact", 0.1)
+		u.face(spot); u.play_once("OverhandThrow", 0.1)
 		msg_crew(u, ["Here, boy. Good boy.", "Sit. Stay. Good dog.", "Even a HALBERD dog likes bacon."][treats % 3])
 		var meat := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.08; sm.height = 0.12; meat.mesh = sm
 		var mm := StandardMaterial3D.new(); mm.albedo_color = Color(0.55, 0.2, 0.15); meat.material_override = mm; add_child(meat)
@@ -348,6 +358,35 @@ func order_treat(u: Unit, d: Dog) -> void:
 		tw.tween_callback(func(): d.treat(spot); get_tree().create_timer(20.0).timeout.connect(meat.queue_free))
 	if u.position.distance_to(d.position) < 10.0: throw_from.call()
 	else: u.move_to(level.nearest_walkable(d.position + (u.position - d.position).normalized() * 8.5), false, throw_from)
+
+# ------------------------------------------------------------------ bodies
+func order_carry(u: Unit, b: Unit) -> void:
+	u.order_lock = 999.0
+	u.move_to(level.nearest_walkable(b.position + (u.position - b.position).normalized() * 0.7), false, func():
+		if b.carried_by != null or u.position.distance_to(b.position) > 1.8: return
+		u.face(b.position)
+		u.do_action("PickUp_Table", 0.9, func():
+			b.pick_up_by(u); u.state = Unit.S.IDLE
+			msg_crew(u, ["Got him. Find me some shadow.", "Heavier than he looks.", "Upsy-daisy, contractor."][randi() % 3])
+			hud.say("", "Carrying — walk him somewhere dark, then tap %s and drop him." % u.nick, 3.0)))
+
+func order_drop(u: Unit) -> void:
+	var b: Unit = u.carrying
+	if b == null: return
+	var p := level.nearest_walkable(u.position + u.forward() * 0.8)
+	b.drop_at(p)
+	Sfx.at("body_fall", p, -4.0)
+	msg_crew(u, "Out of sight, out of mind." if b.hidden_body else "He's in the light — somebody'll see him.")
+
+## A guard just spotted a downed or cuffed comrade.
+func body_found(by: Unit, b: Unit) -> void:
+	var cuffed: bool = b.state == Unit.S.RESTRAINED or b.get_meta("tied", false)
+	msg_enemy(by, ("He's cuffed! They're inside!" if cuffed else ["Man down! We got a man down!", "Somebody took out Mike — eyes up!"][randi() % 2]))
+	by.go_alert(b.position, false)
+	for e in enemies:
+		if e.active_enemy() and e.position.distance_to(b.position) < 14.0 and e.state != Unit.S.ALERT:
+			e.go_alert(b.position, false)
+	if b.down_lethal and not alarm_raised: raise_alarm(by)
 
 func order_charge(u: Unit) -> void:
 	var spot: Vector3 = level.spawns.charge_spot
@@ -863,6 +902,9 @@ func _ground(o: Vector3, dir: Vector3):
 
 func _tap_unit(u: Unit, sp: Vector2) -> void:
 	if u.team == "crew":
+		if u.alive() and u.carrying != null and selected.size() == 1 and selected[0] == u:
+			hud.menu(sp, [["Drop him here" + (" (in the dark: hidden)" if is_dark(u.position) else " (in the light: exposed)"), func(): order_drop(u)]])
+			return
 		if u.alive():
 			if selected.size() == 1 and selected[0] == u: focus(u)
 			select([u])
@@ -874,6 +916,8 @@ func _tap_unit(u: Unit, sp: Vector2) -> void:
 		if u.state == Unit.S.HOSTAGE: hud.menu(sp, [["Free %s" % u.nick, func(): order_free(actor, u)]])
 		return
 	var items := []
+	if u.carried_by == null and (u.state == Unit.S.DOWN or u.state == Unit.S.RESTRAINED or u.get_meta("tied", false)) and actor.carrying == null:
+		items.append(["Carry him (hide him in the dark)", func(): order_carry(actor, u)])
 	if u.state == Unit.S.COMPLY: items.append(["Zip-tie him", func(): order_restrain(actor, u)])
 	elif u.state == Unit.S.DOWN and not u.down_lethal and not u.get_meta("tied", false):
 		items.append(["Zip-tie him", func():

@@ -13,6 +13,13 @@ var nick := ""
 var hp := 100.0
 var state := S.IDLE
 var model: Node3D
+var carrying: Unit = null        # crew: the body on my shoulders
+var carried_by: Unit = null      # enemy: who is carrying me
+var hidden_body := false         # dropped in the dark: guards only notice it up close
+var body_seen := false
+var _body_t := 0.0
+var _carry_off := Vector3.ZERO
+var body_tag: Label3D
 var ap: AnimationPlayer
 var skel: Skeleton3D
 var gun: Node3D
@@ -216,6 +223,7 @@ func _step_move(dt: float) -> void:
 	var to := Vector3(tgt.x - position.x, 0, tgt.z - position.z)
 	var d := to.length()
 	var spd := (3.6 if run else 1.75) * speed_mult
+	if carrying: spd = 1.25
 	if crouched: spd = 1.2 * speed_mult
 	if d < 0.12:
 		path_i += 1
@@ -285,6 +293,8 @@ func hears(u: Unit) -> bool:
 # ------------------------------------------------------------------ main loop
 func _process(dt: float) -> void:
 	_update_aware(dt)
+	if carried_by != null:
+		carry_follow(); return
 	if game == null or game.paused or game.planning: return
 	fire_cd -= dt; shout_t -= dt; order_lock -= dt
 	if state == S.DOWN:
@@ -318,6 +328,8 @@ func _animate() -> void:
 		S.RESTRAINED: play("Sitting_Idle", 0.3); return
 		S.HOSTAGE: play("Sitting_Idle", 0.3); return
 		S.FLASHED: play("Hit_Head" if flashed_t > 3.6 else "Crouch_Idle", 0.2); return
+	if carrying:
+		play("Walk_Carry", 0.2, 1.0 if moving() else 0.0); return
 	if moving():
 		if crouched: play("Crouch_Fwd", 0.2, speed_mult)
 		elif run: play("Jog_Fwd", 0.2, speed_mult)
@@ -335,6 +347,20 @@ func _enemy_ai(dt: float) -> void:
 			marker.text = "GIVES UP" if state == S.COMPLY else ("CUFFED" if state == S.RESTRAINED else ("STUNNED" if state == S.FLASHED else ""))
 			marker.modulate = Color(1, 1, 0.6)
 		return
+	# bodies: a downed or cuffed comrade in plain sight sets off the whole floor
+	_body_t -= dt
+	if _body_t <= 0.0 and state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH]:
+		_body_t = 0.35
+		for b in game.enemies:
+			if b == self or b.body_seen or b.carried_by != null or not (b.state in [S.DOWN, S.RESTRAINED] or b.get_meta("tied", false)): continue
+			var to = b.position - position; to.y = 0
+			var lim := 3.0 if b.hidden_body else 12.0
+			if to.length() > lim: continue
+			if to.length() > 1.6 and rad_to_deg(forward().angle_to(to.normalized())) > 55.0: continue
+			if not game.los(eye(), b.position + Vector3(0, 0.4, 0)): continue
+			b.body_seen = true
+			game.body_found(self, b)
+			break
 	# perception
 	var seen: Unit = null; var best := 1e9
 	for u in game.crew:
@@ -580,3 +606,39 @@ func _update_cone(dt: float) -> void:
 				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(p)
 		prev = p; prev_n = pn
 	cone_mesh.surface_end()
+
+
+# ------------------------------------------------------------------ bodies: carry, drop, hide
+func pick_up_by(c: Unit) -> void:
+	carried_by = c; c.carrying = self; hidden_body = false
+	if body_tag: body_tag.text = ""
+	if cone: cone.visible = false
+	# lay the limp body across the carrier's shoulders (lying pose, lifted and turned)
+	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false) if model else null
+	_carry_off = Vector3.ZERO
+	if sk:
+		var pb := sk.find_bone("pelvis")
+		if pb >= 0: _carry_off = to_local(sk.to_global(sk.get_bone_global_pose(pb).origin))
+	play("LayToIdle", 0.1, 0.0)
+
+func carry_follow() -> void:
+	if carried_by == null: return
+	var c := carried_by
+	position = c.position
+	rotation.y = c.rotation.y + PI / 2
+	if model: model.position = Vector3(-_carry_off.x, 1.32 - _carry_off.y, -_carry_off.z) + Vector3(0, 0, 0)
+
+func drop_at(p: Vector3) -> void:
+	if carried_by: carried_by.carrying = null
+	carried_by = null
+	position = p
+	if model: model.position = Vector3.ZERO
+	hidden_body = game.is_dark(p)
+	body_seen = false
+	if body_tag == null:
+		body_tag = Label3D.new(); body_tag.font_size = 34; body_tag.pixel_size = 0.006; body_tag.position.y = 0.9
+		body_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; body_tag.outline_size = 10; add_child(body_tag)
+	body_tag.text = "HIDDEN" if hidden_body else "EXPOSED"
+	body_tag.modulate = Color(0.5, 1.0, 0.6) if hidden_body else Color(1.0, 0.55, 0.35)
+	if state == S.RESTRAINED: play("Sitting_Idle", 0.2)
+	else: play("Death01", 0.0, 3.0)
