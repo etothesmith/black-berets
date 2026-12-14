@@ -239,6 +239,7 @@ func steam(p: Vector3) -> void:
 var _t := 0.0
 func tick(dt: float) -> void:
 	_t += dt
+	weather_tick()
 	for s in spinners:
 		var nd: Node3D = s[0]
 		if not is_instance_valid(nd): continue
@@ -254,3 +255,90 @@ func tick(dt: float) -> void:
 		if ph > 8.3 and ph < 8.6: on = 0.25 if fmod(_t * 23.0, 1.0) > 0.5 else 1.0
 		l.light_energy = f[2] * on * (0.94 + 0.06 * sin(_t * 47.0))
 		lb.modulate.a = 0.35 + 0.65 * on
+
+# ------------------------------------------------------------------ weather
+var _rain: CPUParticles3D
+var _splash: CPUParticles3D
+var _streaks: Array = []   # [mesh_instance, light_pos]
+const NO_RAIN := "vec4(22.0, 10.0, 46.0, 30.0)"  # Sutter Printing, open-topped for the camera
+
+func _rain_mat(col: Color, extra := "") -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+uniform vec4 col : source_color;
+uniform vec4 hole = %s;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	if (wp.x > hole.x && wp.x < hole.z && wp.z > hole.y && wp.z < hole.w && wp.y < 4.6) discard;
+	%s
+	ALBEDO = col.rgb; ALPHA = col.a * COLOR.a;
+}
+""" % [NO_RAIN, extra]
+	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("col", col)
+	return m
+
+## Light December rain around the camera, splashes on the ground, glossy wet street,
+## and lamps/neon smeared into long reflections on the asphalt.
+func rain() -> void:
+	_rain = CPUParticles3D.new(); _rain.amount = 650; _rain.lifetime = 0.75; _rain.local_coords = false
+	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _rain.emission_box_extents = Vector3(17, 0.5, 17)
+	_rain.direction = Vector3(0.12, -1, 0.05); _rain.spread = 2.0; _rain.gravity = Vector3.ZERO
+	_rain.initial_velocity_min = 17.0; _rain.initial_velocity_max = 20.0
+	_rain.particle_flag_align_y = true
+	var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012)
+	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.32)); _rain.mesh = bm
+	lv.add_child(_rain)
+	_splash = CPUParticles3D.new(); _splash.amount = 170; _splash.lifetime = 0.32; _splash.local_coords = false
+	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _splash.emission_box_extents = Vector3(15, 0, 15)
+	_splash.gravity = Vector3.ZERO; _splash.initial_velocity_min = 0.0; _splash.initial_velocity_max = 0.0
+	var curve := Curve.new(); curve.add_point(Vector2(0, 0.2)); curve.add_point(Vector2(1, 1.0)); _splash.scale_amount_curve = curve
+	var grad := Gradient.new(); grad.set_color(0, Color(1, 1, 1, 0.8)); grad.set_color(1, Color(1, 1, 1, 0)); _splash.color_ramp = grad
+	var tm := TorusMesh.new(); tm.inner_radius = 0.07; tm.outer_radius = 0.09; tm.rings = 10; tm.ring_segments = 3
+	tm.material = _rain_mat(Color(0.8, 0.86, 1.0, 0.35)); _splash.mesh = tm
+	lv.add_child(_splash)
+	# wet street
+	for k in ["asphalt", "sidewalk", "concrete"]:
+		if lv.mats.has(k):
+			var m: StandardMaterial3D = lv.mats[k]
+			m.roughness = 0.18 if k == "asphalt" else 0.35
+			m.metallic_specular = 0.85
+			m.albedo_color = m.albedo_color * 0.82
+	# reflections of street lamps and neon in the wet asphalt
+	var tex := GradientTexture2D.new(); var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0)); tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL; tex.fill_from = Vector2(0.5, 0.5); tex.fill_to = Vector2(0.5, 0.0)
+	var srcs: Array = []
+	for p in lv.lamps:
+		if p.z > -1.5 and p.z < 11.0 and (p.x < 22.0 or p.x > 46.0 or p.z < 10.0): srcs.append([p, Color(1.0, 0.78, 0.45), 0.9])
+	for f in flickers:
+		var l: OmniLight3D = f[0]; srcs.append([l.position, l.light_color, 1.3])
+	for s in srcs:
+		var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.9, 5.5); q.orientation = PlaneMesh.FACE_Y
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = tex; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(s[1].r, s[1].g, s[1].b, 0.32 * s[2]); m.no_depth_test = false
+		q.material = m; mi.mesh = q; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lv.add_child(mi); _streaks.append([mi, Vector3(s[0].x, 0.025, s[0].z)])
+
+func weather_tick() -> void:
+	var cam := lv.get_viewport().get_camera_3d()
+	if cam == null or _rain == null: return
+	var o := cam.global_position; var f := -cam.global_transform.basis.z
+	var t := 0.0
+	if f.y < -0.05: t = -o.y / f.y
+	var c := o + f * clampf(t, 0.0, 40.0)
+	var close := f.y > -0.45
+	if close: c = o + Vector3(f.x, 0, f.z).normalized() * 6.0   # close view: rain around the player
+	_rain.emission_box_extents = Vector3(7, 3, 7) if close else Vector3(17, 0.5, 17)
+	_rain.global_position.y = 5.5 if close else 13.0
+	_rain.global_position = Vector3(c.x, _rain.global_position.y, c.z)
+	_splash.global_position = Vector3(c.x, 0.04, c.z)
+	var yaw := atan2(f.x, f.z)
+	for s in _streaks:
+		var mi: MeshInstance3D = s[0]; var p: Vector3 = s[1]
+		var dir := Vector3(sin(yaw), 0, cos(yaw))
+		mi.global_position = p - dir * 2.4    # the reflection runs toward the viewer
+		mi.rotation = Vector3(0, yaw, 0)

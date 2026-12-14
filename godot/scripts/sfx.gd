@@ -10,6 +10,7 @@ var _pool2d: Array[AudioStreamPlayer] = []
 var _stealth: AudioStreamPlayer
 var _alarm: AudioStreamPlayer
 var _amb: AudioStreamPlayer
+var _rain: AudioStreamPlayer
 var _alarm_mix := 0.0
 var _alarm_target := 0.0
 var _music_on := false
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_stealth = _loop_player("res://assets/music/score_stealth.ogg", -9.0)
 	_alarm = _loop_player("res://assets/music/score_alarm.ogg", -80.0)
 	_amb = _loop_player("res://assets/sfx/amb_city.ogg", -16.0)
+	_rain = _loop_player("res://assets/sfx/amb_rain.ogg", -15.0)
 
 func _loop_player(path: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); add_child(p)
@@ -67,7 +69,7 @@ static func ui(name: String, db := 0.0) -> void:
 static func start_music() -> void:
 	if me == null or me._music_on: return
 	me._music_on = true
-	me._stealth.play(); me._alarm.play(); me._amb.play()
+	me._stealth.play(); me._alarm.play(); me._amb.play(); me._rain.play()
 
 static func alarm(on: bool) -> void:
 	if me: me._alarm_target = 1.0 if on else 0.0

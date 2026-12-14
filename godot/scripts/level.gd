@@ -496,6 +496,7 @@ func _props() -> void:
 	dress.neon(Vector3(42.0, 3.6, 0.15), 0.0, "BARBER", Color(0.3, 0.6, 1.0))
 	dress.neon(Vector3(57.0, 3.6, 0.15), 0.0, "SOUL FOOD", Color(1.0, 0.6, 0.15))
 	dress.steam(Vector3(40.0, 0, 5.2))
+	dress.rain()
 
 func _spawns() -> void:
 	spawns.crew = [Vector3(0.0, 0, 0.9), Vector3(1.4, 0, 1.1), Vector3(-1.2, 0, 1.2), Vector3(2.6, 0, 0.9)]

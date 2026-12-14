@@ -108,7 +108,7 @@ func start() -> void:
 	Sfx.start_music(); Sfx.ui("ui_confirm", -4.0)
 	# opening shot: sweep down Central Avenue past Sutter Printing to the crew
 	var home := piv
-	if test_cam or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("cam=")):
+	if test_cam or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("cam=") or str(a) == "close"):
 		_brief_now(); return
 	piv = Vector3(52, 0, 14); _piv_s = piv; var d0 := cam_dist; cam_dist = d0 * 1.35
 	hud.title_card("CENTRAL AVENUE", "Los Angeles  ·  December 8, 1969  ·  11:40 PM")
