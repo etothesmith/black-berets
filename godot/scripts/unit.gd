@@ -544,7 +544,7 @@ func _civ_ai(_dt: float) -> void:
 # ------------------------------------------------------------------ vision cone
 func _update_cone(dt: float) -> void:
 	_cone_t -= dt
-	cone.visible = active_enemy()
+	cone.visible = active_enemy() and not game.get("nocones")
 	if _cone_t > 0.0 or not cone.visible: return
 	_cone_t = 0.1
 	var col := Color(0.45, 0.95, 1.0, 0.3)

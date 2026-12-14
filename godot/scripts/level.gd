@@ -6,8 +6,9 @@ extends Node3D
 ## Everything that blocks movement also blocks the A* grid; everything that blocks sight has a collider on layer 1.
 
 const CELL := 0.5
-const ORIGIN := Vector2(-8.0, -16.0)
-const SIZE := Vector2i(156, 116)          # 78 m x 58 m
+var ORIGIN := Vector2(-8.0, -16.0)
+var SIZE := Vector2i(156, 116)          # 78 m x 58 m (mission 1)
+var harbor: Harbor
 const WALL_H := 3.0
 
 var grid := AStarGrid2D.new()
@@ -20,12 +21,18 @@ var mats := {}
 var dress: Dressing
 
 func build() -> void:
+	if Campaign.current == 2:
+		ORIGIN = Vector2(-10.0, -12.0); SIZE = Vector2i(260, 160)
 	grid.region = Rect2i(0, 0, SIZE.x, SIZE.y)
 	grid.cell_size = Vector2(1, 1)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	_materials()
+	if Campaign.current == 2:
+		dress = Dressing.new(self)
+		harbor = Harbor.new(self); harbor.build()
+		return
 	_environment()
 	_street()
 	_background_blocks()
@@ -518,7 +525,15 @@ func _spawns() -> void:
 	spawns.hostages = [["civ1", Vector3(24.0, 0, 28.6)], ["civ3", Vector3(25.4, 0, 28.8)]]
 	spawns.tapes = Vector3(45.0, 0.95, 15.5)
 	spawns.alarm = Vector3(22.4, 0, 12.5)
+	spawns.crew_yaw = PI
+	spawns.reinf = Vector3(60, 0, 5.0)
+	spawns.intro = [Vector3(52, 0, 14), Vector3(34, 0, 16)]
 
 
 func _process(dt: float) -> void:
 	if dress: dress.tick(dt)
+	if harbor: harbor.tick(dt, get_parent())
+
+func _m_color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal
+	return m

@@ -36,6 +36,9 @@ var _pinch_d := 0.0
 # mission
 var flashbangs := 4
 var charges := 2
+var vip: Unit = null
+var fuel_blown := false
+var charge_marker: Label3D
 var alarm_raised := false
 var alarm_runner: Unit
 var heat := 0.0
@@ -51,23 +54,34 @@ var squad_shout_t := 0.0
 var _rooms_announced := {}
 
 func _ready() -> void:
+	if "m2" in OS.get_cmdline_user_args(): Campaign.current = 2
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	# crew
 	for i in CREW.size():
-		var u := _spawn("crew", CREW[i][0], level.spawns.crew[i], PI)
+		var u := _spawn("crew", CREW[i][0], level.spawns.crew[i], level.spawns.get("crew_yaw", PI))
 		u.nick = CREW[i][1]; crew.append(u)
+	var ei := 0
 	for e in level.spawns.enemies:
 		var u := _spawn("enemy", e[0], e[1], e[2])
 		u.nick = "Sutter's man" if e[0] == "officer" else "Contractor"
+		if level.spawns.get("vip_index", -1) == ei:
+			vip = u; u.nick = "Kline"; u.set_meta("vip", true)
+			var tag := Label3D.new(); tag.text = "KLINE"; tag.font_size = 44; tag.pixel_size = 0.006; tag.position.y = 2.15
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.modulate = Color(1, 0.7, 0.2); tag.outline_size = 10; u.add_child(tag)
+		ei += 1
 		if e[3] != null: u.route = e[3]; u.state = Unit.S.PATROL
 		enemies.append(u)
 	for h in level.spawns.hostages:
 		var u := _spawn("civ", h[0], h[1], randf() * TAU)
 		u.state = Unit.S.HOSTAGE; u.nick = "Mrs. Harris" if h[0] == "civ1" else "Mr. Booker"; civs.append(u)
 	_make_tapes()
+	if level.harbor:
+		charge_marker = Label3D.new(); charge_marker.text = "⚠ FUEL DUMP\n(Otis: plant charge)"; charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
+		charge_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; charge_marker.modulate = Color(1, 0.75, 0.3); charge_marker.outline_size = 10
+		charge_marker.position = level.spawns.charge_spot + Vector3(0, 3.0, 0); add_child(charge_marker)
 	select([crew[0]])
 	leader = crew[0]
 	_piv_s = piv
@@ -86,6 +100,8 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "fueltest":
+			get_tree().create_timer(1.5).timeout.connect(_blow_fuel)
 		if a == "plandemo":
 			get_tree().create_timer(1.5).timeout.connect(func():
 				toggle_plan()
@@ -110,23 +126,33 @@ func start() -> void:
 	var home := piv
 	if test_cam or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("cam=") or str(a) == "close"):
 		_brief_now(); return
-	piv = Vector3(52, 0, 14); _piv_s = piv; var d0 := cam_dist; cam_dist = d0 * 1.35
-	hud.title_card("CENTRAL AVENUE", "Los Angeles  ·  December 8, 1969  ·  11:40 PM")
+	var I: Array = level.spawns.intro
+	piv = I[0]; _piv_s = piv; var d0 := cam_dist; cam_dist = d0 * 1.35
+	hud.title_card(Campaign.m().title.to_upper(), Campaign.m().place)
 	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(self, "piv", Vector3(34, 0, 16), 2.2)
+	tw.tween_property(self, "piv", I[1], 2.2)
 	tw.tween_property(self, "piv", home, 2.6)
 	tw.parallel().tween_property(self, "cam_dist", d0, 2.6)
 	get_tree().create_timer(4.4).timeout.connect(_brief_now)
 
 var test_cam := false
+var nocones := "nocones" in OS.get_cmdline_user_args()
 func _brief_now() -> void:
-	hud.say("CAPTAIN", "HALBERD's been taping our phones from Sutter Printing. Get the tapes, get our neighbors out. Arrests, not bodies.", 7.0)
+	hud.say("CAPTAIN", Campaign.m().captain, 8.0)
 	_update_objectives()
 
 var tapes_node: Node3D
 func _make_tapes() -> void:
 	tapes_node = Node3D.new(); tapes_node.position = level.spawns.tapes; add_child(tapes_node)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.15, 0.12, 0.1); m.emission_enabled = true; m.emission = Color(1.0, 0.75, 0.2); m.emission_energy_multiplier = 0.6
+	if Campaign.current == 2:
+		var w := StandardMaterial3D.new(); w.albedo_color = Color(0.9, 0.9, 0.86); w.emission_enabled = true; w.emission = Color(1, 0.9, 0.7); w.emission_energy_multiplier = 0.3
+		var c := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.6, 0.35, 0.4); c.mesh = bm; c.material_override = w; c.position.y = 0.17; tapes_node.add_child(c)
+		var red := StandardMaterial3D.new(); red.albedo_color = Color(0.8, 0.08, 0.06); red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for sz in [Vector3(0.22, 0.01, 0.07), Vector3(0.07, 0.01, 0.22)]:
+			var x := MeshInstance3D.new(); var xb := BoxMesh.new(); xb.size = sz; x.mesh = xb; x.material_override = red; x.position.y = 0.355; tapes_node.add_child(x)
+		var l2 := OmniLight3D.new(); l2.light_color = Color(1, 0.85, 0.6); l2.light_energy = 0.8; l2.omni_range = 1.8; l2.position.y = 0.6; tapes_node.add_child(l2)
+		return
 	for i in 3:
 		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.16; cm.bottom_radius = 0.16; cm.height = 0.05
 		mi.mesh = cm; mi.material_override = m; mi.position = Vector3(i * 0.12 - 0.12, i * 0.055, 0); tapes_node.add_child(mi)
@@ -234,6 +260,56 @@ func order_free(u: Unit, h: Unit) -> void:
 				msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
 				_update_objectives()))
 
+func order_charge(u: Unit) -> void:
+	var spot: Vector3 = level.spawns.charge_spot
+	u.order_lock = 999.0
+	msg_crew(u, "Fuel dump? Oh, I been waiting all night for this one.")
+	u.move_to(level.nearest_walkable(spot), false, func():
+		if fuel_blown or u.position.distance_to(spot) > 2.5: return
+		u.face(level.harbor.fuel_center)
+		u.do_action("Fixing_Kneeling", 2.4, func():
+			charges -= 1; _update_objectives()
+			msg_crew(u, "Charge set. Ninety seconds — nah, I'm lyin', it's eight. MOVE!")
+			for i in 8: get_tree().create_timer(i * 1.0).timeout.connect(func(): Sfx.at("tick", spot, -2.0 + i, 0.0))
+			get_tree().create_timer(8.0).timeout.connect(_blow_fuel)))
+
+func _blow_fuel() -> void:
+	if fuel_blown: return
+	fuel_blown = true
+	var c: Vector3 = level.harbor.fuel_center
+	if charge_marker: charge_marker.queue_free()
+	level.harbor.wreck_tanks()
+	Sfx.at("breach", c, 12.0, 0.0); Sfx.at("flashbang", c, 6.0, 0.0); Sfx.duck(2.0)
+	shake = 1.0
+	# fireball: a bright flash, a rising orange plume, burning tanks
+	var fl := OmniLight3D.new(); fl.light_color = Color(1, 0.55, 0.2); fl.light_energy = 14.0; fl.omni_range = 45.0; fl.position = c + Vector3(0, 6, 0); add_child(fl)
+	create_tween().tween_property(fl, "light_energy", 2.5, 2.5)
+	for k in 3:
+		var ps := CPUParticles3D.new(); ps.position = c + Vector3(randf_range(-4, 4), 7.0, randf_range(-3, 3))
+		ps.amount = 60; ps.lifetime = 2.2; ps.one_shot = k == 0; ps.explosiveness = 0.9 if k == 0 else 0.0
+		ps.direction = Vector3(0, 1, 0); ps.spread = 35.0 if k == 0 else 12.0
+		ps.initial_velocity_min = 4.0 if k == 0 else 1.5; ps.initial_velocity_max = 9.0 if k == 0 else 3.0
+		ps.gravity = Vector3(0, 1.5, 0); ps.scale_amount_min = 1.5; ps.scale_amount_max = 3.5
+		var sm := SphereMesh.new(); sm.radius = 0.6; sm.height = 1.2; sm.radial_segments = 8; sm.rings = 4
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		sm.material = m; ps.mesh = sm
+		var g := Gradient.new(); g.set_color(0, Color(1, 0.9, 0.5, 1)); g.add_point(0.35, Color(1, 0.4, 0.1, 0.8)); g.set_color(1, Color(0.15, 0.1, 0.1, 0.0))
+		ps.color_ramp = g
+		add_child(ps)
+	hud.flash_white(0.35)
+	hud.stamp("FUEL DUMP — GONE")
+	# everyone near is thrown down; the rest of the dock comes running
+	for e in enemies:
+		if not e.active_enemy(): continue
+		var d = e.position.distance_to(c)
+		if d < 12.0: e.go_down(false)
+		elif d < 40.0: e.go_alert(c, false)
+	for cr in crew:
+		if cr.alive() and cr.position.distance_to(c) < 9.0: cr.take_hit(1.0, null)
+	msg_crew(crew.filter(func(x): return x.nick == "Otis").front() if crew.any(func(x): return x.nick == "Otis") else crew[0], "BOOM-BOOM, baby! That's my name, don't wear it out!")
+	_update_objectives()
+
 func order_tapes(u: Unit) -> void:
 	u.order_lock = 999.0
 	u.move_to(level.nearest_walkable(tapes_node.position + Vector3(0, 0, -1.0)), false, func():
@@ -242,7 +318,7 @@ func order_tapes(u: Unit) -> void:
 			u.do_action("PickUp_Table", 1.4, func():
 				tapes_taken = true; tapes_node.visible = false
 				Sfx.ui("vo_objective_achieved", -2.0)
-				msg_crew(u, "Got the tapes. Every call we made since spring.")
+				msg_crew(u, Campaign.m().pickup_got)
 				_update_objectives()))
 
 func order_door(d: Door, how: String) -> void:
@@ -473,13 +549,14 @@ func msg_civ(u: Unit, text: String) -> void:
 func _update_objectives() -> void:
 	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
 	var freed := civs.filter(func(c): return c.state in [Unit.S.FREED] or not c.visible).size()
-	var lines := [
-		[tapes_taken, "Seize the wiretap tapes (radio room)"],
-		[freed >= civs.size(), "Free Mrs. Harris and Mr. Booker (%d/%d)" % [freed, civs.size()]],
-		[neutral >= enemies.size(), "Neutralize HALBERD — arrests preferred (%d/%d)" % [neutral, enemies.size()]],
-	]
-	var ready := tapes_taken and freed >= civs.size()
-	lines.append([false, "Get everyone back to the Party office" if ready else "—"])
+	var M := Campaign.m()
+	var lines := [[tapes_taken, M.pickup]]
+	if civs.size() > 0: lines.append([freed >= civs.size(), "%s (%d/%d)" % [M.hostages, freed, civs.size()]])
+	if vip: lines.append([vip_done(), M.vip])
+	lines.append([neutral >= enemies.size(), "Neutralize HALBERD — arrests preferred (%d/%d)" % [neutral, enemies.size()]])
+	if M.has("bonus"): lines.append([fuel_blown, M.bonus])
+	var ready := mission_ready()
+	lines.append([false, M.exfil if ready else "—"])
 	hud.set_objectives(lines, arrests, flashbangs, charges)
 
 # ------------------------------------------------------------------ frame
@@ -495,17 +572,23 @@ func _process(dt: float) -> void:
 		reinf_t -= dt
 		if reinf_t <= 0.0: _reinforcements()
 	# exfil
-	if tapes_taken and civs.all(func(c): return c.state != Unit.S.HOSTAGE):
+	if mission_ready():
 		var ex: Rect2 = level.spawns.exfil
 		var alive := crew.filter(func(c): return c.alive())
 		if alive.size() > 0 and alive.all(func(c): return ex.grow(1.0).has_point(Vector2(c.position.x, c.position.z))):
 			_end(true)
 	hud.tick(dt)
 
+func vip_done() -> bool:
+	return vip == null or vip.state in [Unit.S.RESTRAINED, Unit.S.DOWN] or vip.get_meta("tied", false)
+
+func mission_ready() -> bool:
+	return tapes_taken and civs.all(func(c): return c.state != Unit.S.HOSTAGE) and vip_done()
+
 func _reinforcements() -> void:
-	hud.say("", "A HALBERD van screeches onto Central Ave!", 4.0)
+	hud.say("", Campaign.m().reinf, 4.0)
 	for i in 3:
-		var u := _spawn("enemy", "guard", Vector3(60 - i * 1.2, 0, 5.0), -PI / 2)
+		var u := _spawn("enemy", "guard", level.spawns.reinf + Vector3(-i * 1.2, 0, 0), -PI / 2)
 		u.nick = "Contractor"; enemies.append(u)
 		u.go_alert(crew[0].position, false)
 	_update_objectives()
@@ -517,8 +600,12 @@ func _end(win: bool) -> void:
 	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
 	var score := 0
 	var rows := []
-	rows.append(["Wiretap tapes seized", 25 if tapes_taken else 0])
-	rows.append(["Neighbors rescued (%d)" % hostages_safe, hostages_safe * 20])
+	rows.append([Campaign.m().pickup_score, 25 if tapes_taken else 0])
+	if civs.size() > 0: rows.append(["Neighbors rescued (%d)" % hostages_safe, hostages_safe * 20])
+	if vip:
+		var vs := "Kline arrested" if (vip.state == Unit.S.RESTRAINED or vip.get_meta("tied", false)) else ("Kline shot" if vip.down_lethal else ("Kline knocked out" if vip.state == Unit.S.DOWN else "Kline got away"))
+		rows.append([vs, {"Kline arrested": 30, "Kline knocked out": 18, "Kline shot": 4}.get(vs, 0)])
+	if level.harbor: rows.append(["Fuel dump destroyed" if fuel_blown else "Fuel dump intact", 20 if fuel_blown else 0])
 	rows.append(["Arrests (%d)" % arrests, arrests * 8])
 	rows.append(["Knocked out, not arrested (%d)" % max(0, neutral - arrests - incap), max(0, neutral - arrests - incap) * 3])
 	rows.append(["Shot (%d)" % incap, -incap * 4])
@@ -614,7 +701,13 @@ func _tap(sp: Vector2) -> void:
 		_tap_unit(best, sp); return
 	# tapes
 	if not tapes_taken and not cam.is_position_behind(tapes_node.position) and cam.unproject_position(tapes_node.position).distance_to(sp) < 50:
-		hud.menu(sp, [["Grab the tapes", func(): order_tapes(_closest(selected, tapes_node.position))]]); return
+		hud.menu(sp, [[Campaign.m().pickup_short, func(): order_tapes(_closest(selected, tapes_node.position))]]); return
+	# fuel dump charge (mission 2 bonus)
+	if level.harbor and not fuel_blown and not cam.is_position_behind(level.spawns.charge_spot) and cam.unproject_position(level.spawns.charge_spot + Vector3(0, 1.5, 0)).distance_to(sp) < 70:
+		var otis: Unit = crew.filter(func(c): return c.nick == "Otis" and c.can_act()).front() if crew.any(func(c): return c.nick == "Otis" and c.can_act()) else null
+		if otis and charges > 0: hud.menu(sp, [["Otis: plant a charge on the fuel tanks", func(): order_charge(otis)]])
+		elif charges <= 0: hud.say("OTIS", "I'm out of charges, man.", 2.0, Color(0.55, 1.0, 0.6))
+		return
 	# world ray
 	var o := cam.project_ray_origin(sp); var dir := cam.project_ray_normal(sp)
 	var hit := ray(o, o + dir * 200.0)

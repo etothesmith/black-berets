@@ -47,6 +47,7 @@ func _btn(text: String, cb: Callable, w := 150, h := 64, col := Color(0.12, 0.11
 	return b
 
 func build() -> void:
+	if "nohud" in OS.get_cmdline_user_args(): visible = false
 	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	# objectives (top-left)
 	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", _style(INK)); op.position = Vector2(14, 12); root.add_child(op)
@@ -137,7 +138,7 @@ func set_view(v: String) -> void:
 	squad_box.visible = true
 
 func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
-	var t := "[b][color=#f6d26a]CENTRAL AVENUE · LOS ANGELES · DEC 1969[/color][/b]\n"
+	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), "LA HARBOR · DEC 1969" if Campaign.current == 2 else "LOS ANGELES · DEC 1969"]
 	for l in lines:
 		if l[1] == "—": continue
 		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])
@@ -214,18 +215,32 @@ func _stick_set(p: Vector2) -> void:
 # ------------------------------------------------------------------ briefing / end
 func show_briefing() -> void:
 	brief = Control.new(); brief.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(brief)
-	var bg := TextureRect.new(); bg.texture = load("res://assets/ui/mission_m1.jpg"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var M := Campaign.m()
+	var bg := TextureRect.new(); bg.texture = load(M.brief_bg) if ResourceLoader.exists(M.brief_bg) else load("res://assets/ui/mission_m1.jpg"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; brief.add_child(bg)
 	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.55); shade.set_anchors_preset(Control.PRESET_FULL_RECT); brief.add_child(shade)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.04, 0.03, 0.9), GOLD, 14))
-	p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -520; p.offset_right = 520; p.offset_top = -300; p.offset_bottom = 300
+	p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -520; p.offset_right = 520; p.offset_top = -330; p.offset_bottom = 330
 	brief.add_child(p)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
 	var t := Label.new(); t.text = "BLACK BERETS"; t.add_theme_font_size_override("font_size", 54); t.add_theme_color_override("font_color", GOLD); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
-	var st := Label.new(); st.text = "Mission 1 · Central Avenue · Los Angeles · December 1969"; st.add_theme_font_size_override("font_size", 24); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
-	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22)
-	b.text = "HALBERD has been wiretapping the Party office from [b]Sutter Printing[/b], straight across the street. Last night they grabbed two neighbors who saw too much.\n\n[color=#f6d26a]• Seize the tapes · Free Mrs. Harris and Mr. Booker · Arrest Sutter's crew · Bring everyone home[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. Gunfire and blasts bring the whole building. If someone reaches the alarm box, reinforcements come."
-	v.add_child(b)
+	# mission tabs
+	var tabs := HBoxContainer.new(); tabs.alignment = BoxContainer.ALIGNMENT_CENTER; tabs.add_theme_constant_override("separation", 12); v.add_child(tabs)
+	for k in Campaign.MISSIONS:
+		var on: bool = k == Campaign.current
+		var tb := _btn("%d · %s" % [k, Campaign.MISSIONS[k].title.to_upper()], func():
+			if Campaign.current != k:
+				Campaign.current = k; game.get_tree().reload_current_scene(), 300, 48, Color(0.45, 0.12, 0.08, 0.95) if on else Color(0.12, 0.12, 0.14, 0.9))
+		tabs.add_child(tb)
+	var st := Label.new(); st.text = M.place; st.add_theme_font_size_override("font_size", 24); st.add_theme_color_override("font_color", GOLD); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
+	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22); b.add_theme_font_size_override("bold_font_size", 22)
+	b.text = M.story + "\n\n[color=#f6d26a]• " + M.goals + "[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. [b]PLAN[/b] freezes time: give each crew member one action, then GO!"
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(980, 330); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var inner := VBoxContainer.new(); inner.add_theme_constant_override("separation", 12); sc.add_child(inner)
+	b.custom_minimum_size = Vector2(950, 0); inner.add_child(b)
+	var hist := RichTextLabel.new(); hist.bbcode_enabled = true; hist.fit_content = true; hist.custom_minimum_size = Vector2(950, 0)
+	hist.add_theme_font_size_override("normal_font_size", 20); hist.add_theme_font_size_override("bold_font_size", 20)
+	hist.text = "[color=#bcd7ff]" + M.history + "[/color]"; inner.add_child(hist)
 	var go := _btn("BEGIN MISSION", func(): game.start(), 360, 76, Color(0.45, 0.12, 0.08, 0.95)); go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(go)
 
@@ -246,8 +261,12 @@ func show_end(win: bool, rows: Array, score: int) -> void:
 		h.add_child(a); h.add_child(b); v.add_child(h)
 	var grade := "A" if score >= 100 else ("B" if score >= 75 else ("C" if score >= 50 else ("D" if score >= 25 else "F")))
 	var s := Label.new(); s.text = "SCORE %d   ·   RATING %s" % [score, grade]; s.add_theme_font_size_override("font_size", 34); s.add_theme_color_override("font_color", GOLD); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
-	var again := _btn("PLAY AGAIN", func(): game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95)); again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(again)
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 18); v.add_child(row)
+	var again := _btn("PLAY AGAIN", func(): game.get_tree().reload_current_scene(), 300, 70, Color(0.22, 0.2, 0.2, 0.95))
+	row.add_child(again)
+	if win and Campaign.has_next():
+		var nx := _btn("NEXT MISSION  ▶", func(): Campaign.current += 1; game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95))
+		row.add_child(nx)
 
 
 ## Big centred stamp for SWAT beats ("LOBBY — CLEAR").
