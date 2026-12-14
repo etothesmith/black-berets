@@ -10,6 +10,7 @@ var obj_label: RichTextLabel
 var comms: VBoxContainer
 var menu_panel: PanelContainer
 var plan_btn: Button
+var ability_btn: Button
 var _plan_tint: ColorRect
 var _plan_bar: Label
 var tac_buttons: Control
@@ -67,12 +68,16 @@ func build() -> void:
 	refresh_squad()
 	# tactics buttons (right)
 	tac_buttons = VBoxContainer.new(); (tac_buttons as VBoxContainer).add_theme_constant_override("separation", 10)
-	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -454; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
+	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -528; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
 	root.add_child(tac_buttons)
 	var mb := _btn("MENU", func(): toggle_pause(), 110, 58, Color(0.08, 0.08, 0.1, 0.85))
 	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(640, -82); root.add_child(mb)
 	plan_btn = _btn("PLAN ⏸", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
 	tac_buttons.add_child(plan_btn)
+	ability_btn = _btn("ABILITY", func(): game.use_ability(), 170, 64, Color(0.35, 0.25, 0.05, 0.92))
+	ability_btn.visible = false
+	tac_buttons.add_child(ability_btn)
+	tac_buttons.move_child(ability_btn, 0)
 	tac_buttons.add_child(_btn("HANDS UP!", func(): game.shout(game.leader), 170, 64, Color(0.45, 0.12, 0.08, 0.9)))
 	tac_buttons.add_child(_btn("CROUCH", func():
 		var c = not game.selected.any(func(u): return u.crouched)
@@ -108,6 +113,10 @@ func build() -> void:
 	set_view("tactics")
 
 func refresh_squad() -> void:
+	if ability_btn:
+		var ab: String = game.ability_for(game.selected[0]) if game.selected.size() == 1 else ""
+		ability_btn.visible = ab != ""
+		ability_btn.text = ab
 	if squad_box == null: return
 	for c in squad_box.get_children(): c.queue_free()
 	for u in game.crew:
@@ -236,7 +245,7 @@ func show_briefing() -> void:
 		tabs.add_child(tb)
 	var st := Label.new(); st.text = M.place; st.add_theme_font_size_override("font_size", 24); st.add_theme_color_override("font_color", GOLD); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
 	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22); b.add_theme_font_size_override("bold_font_size", 22)
-	b.text = M.story + "\n\n[color=#f6d26a]• " + M.goals + "[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. [b]PLAN[/b] freezes time: give each crew member one action, then GO!"
+	b.text = M.story + "\n\n[color=#f6d26a]• " + M.goals + "[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. [b]PLAN[/b] freezes time: give each crew member one action, then GO!\n[b]Abilities:[/b] select one crew member — Deacon WHISTLES guards over, Sol fires silent SLEEPER rounds, Otis throws FIRECRACKERS to pull guards away. Knocked-out guards can be [b]carried[/b] and hidden in the dark."
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(980, 330); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
 	var inner := VBoxContainer.new(); inner.add_theme_constant_override("separation", 12); sc.add_child(inner)
 	b.custom_minimum_size = Vector2(950, 0); inner.add_child(b)

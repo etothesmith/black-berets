@@ -642,3 +642,11 @@ func drop_at(p: Vector3) -> void:
 	body_tag.modulate = Color(0.5, 1.0, 0.6) if hidden_body else Color(1.0, 0.55, 0.35)
 	if state == S.RESTRAINED: play("Sitting_Idle", 0.2)
 	else: play("Death01", 0.0, 3.0)
+
+
+## Heard something at p (whistle, firecracker): go and look, then drift back to the routine.
+func investigate(p: Vector3) -> void:
+	if not (state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH]): return
+	last_seen = p; suspicion = max(suspicion, 0.6)
+	state = S.SEARCH
+	move_to(game.level.nearest_walkable(p), false, func(): wait_t = 4.0)

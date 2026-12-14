@@ -45,6 +45,103 @@ var bomb_timer := 0.0
 var dogs: Array = []
 var treats := 3
 var bombs_blown := false
+# crew abilities: Deacon whistle, Sol sleeper rounds, Otis firecrackers
+var ability_mode := ""
+var sleepers := 3
+var firecrackers := 3
+var whistle_cd := 0.0
+
+func ability_for(u: Unit) -> String:
+	if u == null: return ""
+	match u.nick:
+		"Deacon": return "WHISTLE"
+		"Sol": return "SLEEPER x%d" % sleepers
+		"Otis": return "FIRECRACKER x%d" % firecrackers
+	return ""
+
+func use_ability() -> void:
+	if selected.size() != 1 or not selected[0].can_act(): return
+	var u: Unit = selected[0]
+	match u.nick:
+		"Deacon":
+			if whistle_cd > 0.0: return
+			whistle_cd = 4.0
+			u.play_once("Idle_Rail_Call", 0.1)
+			Sfx.at("whistle", u.eye(), 2.0, 0.05)
+			msg_crew(u, ["Over here, brother.", "Come on now... come on."][randi() % 2])
+			for e in enemies:
+				if e.position.distance_to(u.position) < 10.0 and e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH]:
+					e.investigate(u.position)
+			hud.ping(u.position, Color(0.6, 0.9, 1.0))
+		"Sol":
+			if sleepers <= 0:
+				msg_crew(u, "Out of sleepers, cher."); return
+			ability_mode = "sleeper"; hud.say("", "Sleeper round: tap a guard within 22 m that Sol can see.", 3.0)
+		"Otis":
+			if firecrackers <= 0:
+				msg_crew(u, "Fresh out of firecrackers."); return
+			ability_mode = "firecracker"; hud.say("", "Firecracker: tap where to throw it (up to 15 m). Guards nearby will go look.", 3.0)
+
+func _ability_tap(sp: Vector2) -> bool:
+	if ability_mode == "" or selected.is_empty(): return false
+	var u: Unit = selected[0]
+	var mode := ability_mode
+	ability_mode = ""
+	var o := cam.project_ray_origin(sp); var dir := cam.project_ray_normal(sp)
+	if mode == "sleeper":
+		var best: Unit = null; var bd := 60.0
+		for e in enemies:
+			if not e.active_enemy(): continue
+			var d := cam.unproject_position(e.position + Vector3(0, 1.0, 0)).distance_to(sp)
+			if d < bd: bd = d; best = e
+		if best == null:
+			hud.say("", "No guard there.", 1.5); return true
+		if best.position.distance_to(u.position) > 22.0 or not los(u.eye(), best.chest()):
+			msg_crew(u, "No clean shot from here, cher."); return true
+		sleeper_shot(u, best)
+		return true
+	if mode == "firecracker":
+		var gp = _ground(o, dir)
+		if gp == null: return true
+		throw_firecracker(u, gp)
+		return true
+	return false
+
+func sleeper_shot(u: Unit, tgt: Unit) -> void:
+	sleepers -= 1
+	u.face(tgt.position); u.play_once("Pistol_Shoot", 0.05)
+	Sfx.at("sleeper", u.eye(), -2.0, 0.05)
+	_tracer(u.eye(), tgt.chest(), Color(0.7, 0.9, 1.0))
+	get_tree().create_timer(0.35).timeout.connect(func():
+		if tgt.active_enemy():
+			tgt.go_down(false); msg_crew(u, "Sweet dreams."); _update_objectives())
+	hud.refresh_squad()
+
+func throw_firecracker(u: Unit, gp: Vector3) -> void:
+	var to: Vector3 = gp - u.position
+	if to.length() > 15.0: gp = u.position + to.normalized() * 15.0
+	firecrackers -= 1
+	u.face(gp); u.play_once("OverhandThrow", 0.1)
+	msg_crew(u, ["Fourth of July, baby!", "Little something for ya!"][randi() % 2])
+	var fc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.03; cm.bottom_radius = 0.03; cm.height = 0.2; fc.mesh = cm
+	var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.85, 0.1, 0.08); fm.emission_enabled = true; fm.emission = Color(1, 0.4, 0.1); fc.material_override = fm; add_child(fc)
+	var a: Vector3 = u.position + Vector3(0, 1.4, 0)
+	var land: Vector3 = gp
+	var tw := create_tween()
+	tw.tween_method(func(t: float): fc.position = a.lerp(land, t) + Vector3(0, sin(t * PI) * 2.0, 0), 0.0, 1.0, 0.7)
+	tw.tween_interval(0.8)
+	tw.tween_callback(func(): _firecracker_bang(land, fc))
+	hud.refresh_squad()
+
+func _firecracker_bang(land: Vector3, fc: Node3D) -> void:
+	Sfx.at("firecracker", land, 4.0, 0.03)
+	var l := OmniLight3D.new(); l.light_color = Color(1, 0.7, 0.3); l.light_energy = 3.0; l.omni_range = 5.0; l.position = land + Vector3(0, 0.5, 0); add_child(l)
+	var t2 := create_tween(); t2.tween_property(l, "light_energy", 0.0, 1.2); t2.tween_callback(l.queue_free)
+	fc.queue_free()
+	for e in enemies:
+		if e.position.distance_to(land) < 14.0: e.investigate(land)
+	for dg in dogs:
+		if dg.position.distance_to(land) < 14.0 and not dg.distracted(): dg.treat(land)
 var cover_t := 0.0           # a passing train drowns out noise
 func noise_cover(t: float) -> void:
 	cover_t = max(cover_t, t)
@@ -123,6 +220,28 @@ func _ready() -> void:
 			add_child(load("res://scripts/autoplay_m3.gd").new())
 		if a == "autoplay_m2":
 			add_child(load("res://scripts/autoplay_m2.gd").new())
+		if a == "abiltest2":
+			get_tree().create_timer(1.0).timeout.connect(func():
+				var otis = crew[2]; var e0 = enemies[1]
+				print("guard at ", e0.position, " state=", Unit.S.keys()[e0.state])
+				throw_firecracker(otis, Vector3(e0.position.x - 6, 0, 6.0))
+				get_tree().create_timer(2.2).timeout.connect(func(): print("AFTER BANG guard state=", Unit.S.keys()[e0.state], " heading to ", e0.last_seen))
+				get_tree().create_timer(4.0).timeout.connect(get_tree().quit))
+		if a == "abiltest":
+			get_tree().create_timer(1.0).timeout.connect(func():
+				var e0 = enemies[1]; var otis = crew[2]; var sol = crew[1]; var dea = crew[0]
+				throw_firecracker(otis, e0.position + Vector3(3, 0, 0))
+				get_tree().create_timer(2.0).timeout.connect(func(): print("FIRECRACKER guard state=", Unit.S.keys()[e0.state]))
+				var e1 = enemies[0]
+				sol.position = e1.position + Vector3(-12, 0, -1.0)
+				get_tree().create_timer(0.5).timeout.connect(func():
+					print("SLEEPER los=", los(sol.eye(), e1.chest()))
+					sleeper_shot(sol, e1)
+					get_tree().create_timer(1.0).timeout.connect(func(): print("SLEEPER target state=", Unit.S.keys()[e1.state], " sleepers=", sleepers)))
+				select([dea]); dea.position = enemies[3].position + Vector3(-6, 0, 0)
+				use_ability()
+				get_tree().create_timer(1.0).timeout.connect(func(): print("WHISTLE lobby guard state=", Unit.S.keys()[enemies[3].state]); select([otis]); print("ABILITY BTN=", hud.ability_btn.text, " visible=", hud.ability_btn.visible))
+				if not "out=" in str(OS.get_cmdline_user_args()): get_tree().create_timer(4.0).timeout.connect(get_tree().quit))
 		if a == "pausetest":
 			get_tree().create_timer(1.5).timeout.connect(func(): hud.toggle_pause())
 		if a == "carrytest":
@@ -698,6 +817,7 @@ func _update_objectives() -> void:
 # ------------------------------------------------------------------ frame
 func _process(dt: float) -> void:
 	voice_t -= dt
+	whistle_cd -= dt
 	_camera(dt)
 	if planning: _plan_viz_tick()
 	if paused or ended or planning: return
@@ -845,6 +965,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _tap(sp: Vector2) -> void:
 	hud.close_menu()
+	if _ability_tap(sp): return
 	# units first (screen-space pick)
 	var best: Unit = null; var bd := 46.0
 	for u in units:
