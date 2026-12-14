@@ -1,0 +1,705 @@
+extends Node3D
+## Black Berets — mission director: world, squad orders, SWAT entries, cameras, touch input, objectives, score.
+
+const CREW := [["hawk", "Deacon"], ["ghost", "Sol"], ["sparks", "Otis"], ["drift", "Tide"]]
+
+var level: Level
+var hud: Hud
+var units: Array = []
+var crew: Array = []
+var enemies: Array = []
+var civs: Array = []
+var selected: Array = []
+var leader: Unit
+var view := "tactics"
+var paused := true
+var started := false
+
+# camera
+var cam: Camera3D
+var piv := Vector3(6, 0, 6)
+var cam_yaw := deg_to_rad(-20.0)
+var cam_pitch := deg_to_rad(58.0)
+var cam_dist := 20.0
+var close_yaw := 0.0
+var close_pitch := 0.12
+var _piv_s := Vector3.ZERO
+var shake := 0.0
+
+# touch
+var touches := {}
+var _drag_start := Vector2.ZERO
+var _dragged := false
+var _pinch_d := 0.0
+
+# mission
+var flashbangs := 4
+var charges := 2
+var alarm_raised := false
+var alarm_runner: Unit
+var heat := 0.0
+var tapes_taken := false
+var hostages_safe := 0
+var arrests := 0
+var incap := 0
+var crew_injuries := 0
+var time := 0.0
+var reinf_t := -1.0
+var ended := false
+var squad_shout_t := 0.0
+var _rooms_announced := {}
+
+func _ready() -> void:
+	level = Level.new(); add_child(level); level.build()
+	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
+	hud = Hud.new(); hud.game = self; add_child(hud)
+	# crew
+	for i in CREW.size():
+		var u := _spawn("crew", CREW[i][0], level.spawns.crew[i], PI)
+		u.nick = CREW[i][1]; crew.append(u)
+	for e in level.spawns.enemies:
+		var u := _spawn("enemy", e[0], e[1], e[2])
+		u.nick = "Sutter's man" if e[0] == "officer" else "Contractor"
+		if e[3] != null: u.route = e[3]; u.state = Unit.S.PATROL
+		enemies.append(u)
+	for h in level.spawns.hostages:
+		var u := _spawn("civ", h[0], h[1], randf() * TAU)
+		u.state = Unit.S.HOSTAGE; u.nick = "Mrs. Harris" if h[0] == "civ1" else "Mr. Booker"; civs.append(u)
+	_make_tapes()
+	select([crew[0]])
+	leader = crew[0]
+	_piv_s = piv
+	hud.build()
+	hud.show_briefing()
+	var args := OS.get_cmdline_user_args()
+	if args.has("--autostart"): start()
+	for a in args:
+		if a.begins_with("out="):
+			var sh = load("res://scripts/shotter.gd").new(); add_child(sh)
+		if a.begins_with("cam="):
+			var v := a.substr(4).split(",")
+			piv = Vector3(float(v[0]), 0, float(v[1])); _piv_s = piv
+			if v.size() > 2: cam_dist = float(v[2])
+			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
+			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
+		if a == "close": set_view("close")
+		if a == "autoplay": add_child(load("res://scripts/autoplay.gd").new())
+
+func _spawn(t: String, k: String, p: Vector3, y: float) -> Unit:
+	var u := Unit.new(); add_child(u); u.setup(self, level, t, k, p, y); units.append(u)
+	return u
+
+func start() -> void:
+	if started: return
+	paused = false; started = true
+	hud.hide_briefing()
+	hud.say("CAPTAIN", "HALBERD's been taping our phones from Sutter Printing. Get the tapes, get our neighbors out. Arrests, not bodies.", 7.0)
+	_update_objectives()
+
+var tapes_node: Node3D
+func _make_tapes() -> void:
+	tapes_node = Node3D.new(); tapes_node.position = level.spawns.tapes; add_child(tapes_node)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.15, 0.12, 0.1); m.emission_enabled = true; m.emission = Color(1.0, 0.75, 0.2); m.emission_energy_multiplier = 0.6
+	for i in 3:
+		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.16; cm.bottom_radius = 0.16; cm.height = 0.05
+		mi.mesh = cm; mi.material_override = m; mi.position = Vector3(i * 0.12 - 0.12, i * 0.055, 0); tapes_node.add_child(mi)
+	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.3); l.light_energy = 0.8; l.omni_range = 1.6; l.position.y = 0.4; tapes_node.add_child(l)
+
+# ------------------------------------------------------------------ queries used by units
+func los(a: Vector3, b: Vector3, _hearing := false) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func ray(a: Vector3, b: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+func is_dark(p: Vector3) -> bool:
+	for l in level.lamps:
+		if Vector2(l.x - p.x, l.z - p.z).length() < 5.5: return false
+	return true
+
+func formation_slot(u: Unit) -> Vector3:
+	var others := crew.filter(func(c): return c != leader and c.alive())
+	var i := others.find(u)
+	var back := -leader.forward()
+	var side := Vector3(back.z, 0, -back.x)
+	var offs := [back * 1.4 + side * 0.9, back * 1.4 - side * 0.9, back * 2.6]
+	return level.nearest_walkable(leader.position + offs[clampi(i, 0, 2)])
+
+# ------------------------------------------------------------------ selection & orders
+func select(list: Array) -> void:
+	for u in selected: u.set_selected(false)
+	selected = list.filter(func(u): return u.alive())
+	for u in selected: u.set_selected(true)
+	if selected.size() > 0 and (selected.size() == 1 or not selected.has(leader)): leader = selected[0]
+	for c in crew: c.follow_leader = leader if view == "close" else null
+	if hud: hud.refresh_squad()
+
+func order_move(p: Vector3, running := false) -> void:
+	var list := selected.filter(func(u): return u.can_act())
+	if list.is_empty(): return
+	var n := list.size()
+	for i in n:
+		var u: Unit = list[i]
+		var off := Vector3.ZERO
+		if n > 1:
+			var a := TAU * i / n
+			off = Vector3(cos(a), 0, sin(a)) * 0.9
+		u.order_lock = 999.0 if view == "tactics" else 6.0
+		u.state = Unit.S.MOVE
+		u.move_to(level.nearest_walkable(p + off), running)
+	hud.ping(p, Color(0.4, 1, 0.5))
+
+## SWAT-style shout. Every active contractor the speaker can see within 10 m hears it.
+func shout(from: Unit) -> void:
+	if from == null or not from.can_act() or from.shout_t > 0.0: return
+	from.shout_t = 1.2
+	msg_crew(from, ["HANDS UP! Nobody move!", "On the floor! Hands where I can see them!", "Drop it! Get down!"].pick_random())
+	for e in enemies:
+		if not e.active_enemy(): continue
+		var d: float = from.position.distance_to(e.position)
+		if d > 10.0 or not los(from.eye(), e.chest()): continue
+		var guns := 0
+		for c in crew:
+			if c.alive() and c.can_act() and c.position.distance_to(e.position) < 12.0 and los(c.eye(), e.chest()):
+				guns += 1
+		e.hear_command(guns, from)
+
+func order_restrain(u: Unit, e: Unit) -> void:
+	u.order_lock = 999.0
+	u.move_to(e.position + (u.position - e.position).normalized() * 0.8, false, func():
+		if e.state == Unit.S.COMPLY or (e.state == Unit.S.DOWN and not e.down_lethal and false):
+			u.face(e.position)
+			u.do_action("Fixing_Kneeling", 1.6, func():
+				if e.state == Unit.S.COMPLY:
+					e.restrain(); arrests += 1
+					msg_crew(u, ["Suspect secured.", "Zip-tied.", "This one's done."].pick_random())
+					_update_objectives()))
+
+func order_takedown(u: Unit, e: Unit) -> void:
+	u.order_lock = 999.0
+	u.crouched = true
+	u.move_to(e.position - e.forward() * 0.7, false, func():
+		if e.active_enemy() and e.state != Unit.S.ALERT and u.position.distance_to(e.position) < 1.6:
+			u.crouched = false; u.face(e.position)
+			u.do_action("Punch_Cross", 0.9, func():
+				if e.active_enemy():
+					e.go_down(false)
+					msg_crew(u, "Lights out.")
+					hud.say("", "Knocked out — tap him to zip-tie.", 3.0))
+		elif e.active_enemy():
+			u.crouched = false
+			hud.say("", "He saw it coming!", 2.0))
+
+func order_free(u: Unit, h: Unit) -> void:
+	u.order_lock = 999.0
+	u.move_to(h.position + (u.position - h.position).normalized() * 0.8, false, func():
+		if h.state == Unit.S.HOSTAGE:
+			u.face(h.position)
+			u.do_action("Interact", 1.2, func():
+				h.state = Unit.S.FREED
+				msg_civ(h, ["Lord, thank you. I knew y'all would come.", "Bless you, brother. They had us tied up all night."].pick_random())
+				_update_objectives()))
+
+func order_tapes(u: Unit) -> void:
+	u.order_lock = 999.0
+	u.move_to(level.nearest_walkable(tapes_node.position + Vector3(0, 0, -1.0)), false, func():
+		if not tapes_taken and u.position.distance_to(tapes_node.position) < 2.2:
+			u.face(tapes_node.position)
+			u.do_action("PickUp_Table", 1.4, func():
+				tapes_taken = true; tapes_node.visible = false
+				msg_crew(u, "Got the tapes. Every call we made since spring.")
+				_update_objectives()))
+
+func order_door(d: Door, how: String) -> void:
+	var squad := selected.filter(func(u): return u.can_act())
+	if squad.is_empty(): return
+	var side := d.side_of(_centroid(squad))
+	if how == "open" or how == "close":
+		var u: Unit = _closest(squad, d.position)
+		u.order_lock = 999.0
+		u.move_to(d.position + d.normal() * side * 0.9, false, func():
+			if how == "open":
+				if not d.open(side): msg_crew(u, "Locked.")
+			else: d.close())
+		return
+	if how == "pick":
+		var t: Unit = _find(squad, "drift")
+		if t == null: hud.say("", "Only Tide can pick locks.", 2.5); return
+		t.order_lock = 999.0; t.crouched = true
+		t.move_to(d.position + d.normal() * side * 0.8, false, func():
+			t.face(d.position)
+			msg_crew(t, "Give me a second...")
+			t.do_action("Fixing_Kneeling", 3.0, func():
+				d.unlock(); t.crouched = false
+				msg_crew(t, "We're in. Quiet as church.")))
+		return
+	# stack up, then (optionally) enter
+	_entry(d, side, squad, how)
+
+func _entry(d: Door, side: float, squad: Array, how: String) -> void:
+	var pts := d.stack_points(side)
+	squad.sort_custom(func(a, b): return a.position.distance_to(d.position) < b.position.distance_to(d.position))
+	var arrived := [0]
+	for i in squad.size():
+		var u: Unit = squad[i]
+		u.order_lock = 999.0; u.crouched = false
+		u.move_to(level.nearest_walkable(pts[min(i, 3)]), true, func(): arrived[0] += 1; u.face(d.position))
+	hud.say("", "Stacking up on the %s." % (d.door_name.to_lower() if d.door_name.to_lower().ends_with("door") else d.door_name.to_lower() + " door"), 2.5)
+	if how == "stack": return
+	# wait until stacked (or 9 s)
+	var waited := 0.0
+	while arrived[0] < squad.size() and waited < 9.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+		if ended: return
+	squad = squad.filter(func(u): return u.can_act())
+	if squad.is_empty(): return
+	var lead: Unit = squad[0]
+	var room := level.room_at(d.entry_point(side, 2.0))
+	match how:
+		"clear":
+			if not d.open(side):
+				msg_crew(lead, "Locked! Pick it or blow it."); return
+			msg_crew(lead, "Opening!")
+		"flash":
+			if flashbangs <= 0: hud.say("", "Out of flashbangs.", 2.0); return
+			if d.locked:
+				msg_crew(lead, "Locked! Pick it or blow it first."); return
+			d.open(side)
+			flashbangs -= 1
+			var thrower: Unit = squad[min(1, squad.size() - 1)]
+			thrower.face(d.position)
+			thrower.do_action("OverhandThrow", 0.9, func(): pass)
+			msg_crew(thrower, "Flash out!")
+			await get_tree().create_timer(0.45).timeout
+			_flashbang(thrower.eye(), d.entry_point(side, 2.6) + Vector3(0, 0.1, 0))
+			await get_tree().create_timer(1.25).timeout
+		"breach":
+			var o: Unit = _find(squad, "sparks")
+			if o == null: hud.say("", "Only Otis carries breaching charges.", 2.5); return
+			if charges <= 0: hud.say("", "No charges left.", 2.0); return
+			charges -= 1
+			o.move_to(d.position + d.normal() * side * 0.6, false)
+			await get_tree().create_timer(0.9).timeout
+			o.face(d.position)
+			o.do_action("Interact", 1.1, func(): pass)
+			msg_crew(o, "Charge set — fire in the hole!")
+			await get_tree().create_timer(1.3).timeout
+			o.move_to(level.nearest_walkable(d.stack_points(side)[1]), true)
+			await get_tree().create_timer(0.7).timeout
+			_breach_blast(d, side)
+			await get_tree().create_timer(0.6).timeout
+	# pour in: each operator takes a point of domination, guns up
+	var targets: Array = room.get("points", []).duplicate() if not room.is_empty() else []
+	if targets.is_empty():
+		targets = [d.entry_point(side, 2.0)]
+	targets.sort_custom(func(a, b): return a.distance_to(d.position) > b.distance_to(d.position))
+	for i in squad.size():
+		var u: Unit = squad[i]
+		if not u.can_act(): continue
+		var p: Vector3 = level.nearest_walkable(targets[i % targets.size()])
+		u.move_to(p, true, func(): u.face(Vector3(room.rect.get_center().x, 0, room.rect.get_center().y)) if not room.is_empty() else null)
+		if i == 0:
+			await get_tree().create_timer(0.55).timeout
+			shout(u)
+		else:
+			await get_tree().create_timer(0.45).timeout
+	# keep shouting while anyone in the room still has a choice to make
+	for k in 4:
+		await get_tree().create_timer(1.3).timeout
+		if ended: return
+		var any := false
+		for e in enemies:
+			if e.active_enemy() and not room.is_empty() and (room.rect as Rect2).has_point(Vector2(e.position.x, e.position.z)): any = true
+		if not any: break
+		var s := _closest(squad.filter(func(u): return u.can_act()), d.position)
+		if s: s.shout_t = 0.0; shout(s)
+	_check_room(room)
+
+func _check_room(room: Dictionary) -> void:
+	if room.is_empty() or room.cleared: return
+	for e in enemies:
+		if e.active_enemy() and (room.rect as Rect2).has_point(Vector2(e.position.x, e.position.z)): return
+	room.cleared = true
+	var speaker := _closest(crew.filter(func(u): return u.alive()), Vector3(room.rect.get_center().x, 0, room.rect.get_center().y))
+	msg_crew(speaker, "%s clear!" % room.name)
+
+func _flashbang(from: Vector3, at: Vector3) -> void:
+	var fb := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.04; cm.bottom_radius = 0.04; cm.height = 0.14
+	fb.mesh = cm; add_child(fb); fb.position = from
+	var tw := create_tween()
+	tw.tween_method(func(t: float): fb.position = from.lerp(at, t) + Vector3(0, sin(t * PI) * 1.0, 0), 0.0, 1.0, 0.55)
+	await tw.finished
+	await get_tree().create_timer(0.6).timeout
+	fb.queue_free()
+	var l := OmniLight3D.new(); l.position = at + Vector3(0, 1.0, 0); l.light_energy = 22.0; l.omni_range = 12.0; l.light_color = Color(1, 1, 0.95); add_child(l)
+	var tl := create_tween(); tl.tween_property(l, "light_energy", 0.0, 0.5); tl.tween_callback(l.queue_free)
+	shake = 0.35
+	if view == "close" and leader and leader.position.distance_to(at) < 6.0 and los(leader.eye(), at + Vector3(0, 0.5, 0)): hud.flash_white(0.6)
+	for e in enemies:
+		if e.alive() and e.position.distance_to(at) < 7.5 and los(at + Vector3(0, 0.6, 0), e.eye()):
+			e.flash(5.0 - e.position.distance_to(at) * 0.3)
+	heat += 4.0
+
+func _breach_blast(d: Door, side: float) -> void:
+	d.breach(side)
+	var l := OmniLight3D.new(); l.position = d.position + Vector3(0, 1.2, 0); l.light_energy = 14.0; l.omni_range = 9.0; l.light_color = Color(1, 0.7, 0.35); add_child(l)
+	var tl := create_tween(); tl.tween_property(l, "light_energy", 0.0, 0.6); tl.tween_callback(l.queue_free)
+	shake = 0.6
+	for e in enemies:
+		if e.alive() and e.position.distance_to(d.position) < 5.0:
+			e.flash(2.6)
+		elif e.active_enemy() and e.position.distance_to(d.position) < 18.0:
+			e.go_alert(d.position, false)
+	heat += 18.0
+
+func shoot(a: Unit, b: Unit) -> void:
+	if not a.can_act() or not b.alive(): return
+	a.face(b.position)
+	a.play_once("Pistol_Shoot", 0.05)
+	var d := a.position.distance_to(b.position)
+	var p := a.accuracy - d * 0.025
+	if b.moving(): p -= 0.12
+	if b.crouched: p -= 0.08
+	if b.state == Unit.S.FLASHED: p += 0.2
+	var hit = randf() < clamp(p, 0.08, 0.95)
+	var from := a.chest() + a.forward() * 0.45 + Vector3(0, 0.15, 0)
+	var to := b.chest() + (Vector3.ZERO if hit else Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.5), randf_range(-0.6, 0.6)))
+	_tracer(from, to, Color(1, 0.85, 0.5) if a.team == "crew" else Color(1, 0.55, 0.4))
+	heat += 1.5 if a.team == "crew" else 0.6
+	if hit:
+		var dmg = {"shotgun": 55.0, "rifle": 60.0}.get(a.weapon, 34.0) if a.team == "crew" else randf_range(16.0, 26.0)
+		b.take_hit(dmg, a)
+	# gunfire is loud: everyone nearby wakes up
+	for e in enemies:
+		if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH] and e.position.distance_to(a.position) < 16.0:
+			e.go_alert(a.position, false)
+
+func _tracer(a: Vector3, b: Vector3, col: Color) -> void:
+	var mi := MeshInstance3D.new(); var im := ImmediateMesh.new(); mi.mesh = im
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col
+	m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 3.0
+	mi.material_override = m
+	im.surface_begin(Mesh.PRIMITIVE_LINES); im.surface_add_vertex(a); im.surface_add_vertex(b); im.surface_end()
+	add_child(mi)
+	var fl := OmniLight3D.new(); fl.position = a; fl.light_color = Color(1, 0.8, 0.5); fl.light_energy = 3.0; fl.omni_range = 4.0; add_child(fl)
+	get_tree().create_timer(0.06).timeout.connect(func(): mi.queue_free(); fl.queue_free())
+
+# ------------------------------------------------------------------ events
+func raise_alarm(by: Unit) -> void:
+	if alarm_raised: return
+	alarm_raised = true; alarm_runner = null
+	heat += 25.0
+	hud.say("", "ALARM! HALBERD reinforcements are on the way — 60 seconds.", 5.0)
+	hud.alarm(true)
+	reinf_t = 60.0
+	for e in enemies:
+		if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS, Unit.S.SEARCH]: e.go_alert(by.position, false)
+
+func on_comply(e: Unit) -> void:
+	msg_enemy(e, ["Okay! Okay! Don't shoot!", "Easy, easy... I'm down.", "I ain't dying for Sutter."].pick_random())
+	hud.say("", "He gave up — tap him and zip-tie.", 2.5)
+
+func on_down(u: Unit, lethal: bool) -> void:
+	if u.team == "enemy":
+		if lethal: incap += 1
+		_update_objectives()
+		var r := level.room_at(u.position)
+		if not r.is_empty(): _check_room(r)
+	elif u.team == "crew":
+		crew_injuries += 1
+		hud.say("", "%s is down!" % u.nick, 3.0)
+		if selected.has(u): select(crew.filter(func(c): return c.alive()).slice(0, 1))
+		if crew.filter(func(c): return c.alive()).is_empty(): _end(false)
+	hud.refresh_squad()
+
+func on_hostage_safe(_h: Unit) -> void:
+	hostages_safe += 1
+	_update_objectives()
+
+func msg_crew(u: Unit, text: String) -> void:
+	if u: hud.say(u.nick.to_upper(), text, 2.8, Color(0.55, 1.0, 0.6))
+func msg_enemy(u: Unit, text: String) -> void:
+	hud.say("HALBERD", text, 2.4, Color(1.0, 0.55, 0.45))
+func msg_civ(u: Unit, text: String) -> void:
+	hud.say(u.nick.to_upper(), text, 3.2, Color(0.6, 0.85, 1.0))
+
+func _update_objectives() -> void:
+	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
+	var freed := civs.filter(func(c): return c.state in [Unit.S.FREED] or not c.visible).size()
+	var lines := [
+		[tapes_taken, "Seize the wiretap tapes (radio room)"],
+		[freed >= civs.size(), "Free Mrs. Harris and Mr. Booker (%d/%d)" % [freed, civs.size()]],
+		[neutral >= enemies.size(), "Neutralize HALBERD — arrests preferred (%d/%d)" % [neutral, enemies.size()]],
+	]
+	var ready := tapes_taken and freed >= civs.size()
+	lines.append([false, "Get everyone back to the Party office" if ready else "—"])
+	hud.set_objectives(lines, arrests, flashbangs, charges)
+
+# ------------------------------------------------------------------ frame
+func _process(dt: float) -> void:
+	_camera(dt)
+	if paused or ended: return
+	time += dt
+	squad_shout_t -= dt
+	heat = max(0.0, heat - dt * 0.6)
+	if reinf_t > 0.0:
+		reinf_t -= dt
+		if reinf_t <= 0.0: _reinforcements()
+	# exfil
+	if tapes_taken and civs.all(func(c): return c.state != Unit.S.HOSTAGE):
+		var ex: Rect2 = level.spawns.exfil
+		var alive := crew.filter(func(c): return c.alive())
+		if alive.size() > 0 and alive.all(func(c): return ex.grow(1.0).has_point(Vector2(c.position.x, c.position.z))):
+			_end(true)
+	hud.tick(dt)
+
+func _reinforcements() -> void:
+	hud.say("", "A HALBERD van screeches onto Central Ave!", 4.0)
+	for i in 3:
+		var u := _spawn("enemy", "guard", Vector3(60 - i * 1.2, 0, 5.0), -PI / 2)
+		u.nick = "Contractor"; enemies.append(u)
+		u.go_alert(crew[0].position, false)
+	_update_objectives()
+
+func _end(win: bool) -> void:
+	if ended: return
+	ended = true; paused = true
+	var neutral := enemies.filter(func(e): return not e.active_enemy()).size()
+	var score := 0
+	var rows := []
+	rows.append(["Wiretap tapes seized", 25 if tapes_taken else 0])
+	rows.append(["Neighbors rescued (%d)" % hostages_safe, hostages_safe * 20])
+	rows.append(["Arrests (%d)" % arrests, arrests * 8])
+	rows.append(["Knocked out, not arrested (%d)" % max(0, neutral - arrests - incap), max(0, neutral - arrests - incap) * 3])
+	rows.append(["Shot (%d)" % incap, -incap * 4])
+	rows.append(["Crew injured (%d)" % crew.filter(func(c): return c.injured).size(), -crew.filter(func(c): return c.injured).size() * 6])
+	rows.append(["Alarm raised" if alarm_raised else "Never raised the alarm", -15 if alarm_raised else 15])
+	for r in rows: score += r[1]
+	if not win: score = min(score, 20)
+	hud.show_end(win, rows, score)
+
+# ------------------------------------------------------------------ camera
+func _camera(dt: float) -> void:
+	shake = max(0.0, shake - dt)
+	if view == "tactics":
+		_piv_s = _piv_s.lerp(piv, 1.0 - exp(-dt * 8.0))
+		var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+		cam.position = _piv_s + off
+		cam.look_at(_piv_s, Vector3.UP)
+	else:
+		if leader == null: return
+		var target := leader.position + Vector3(0, 1.55 if not leader.crouched else 1.15, 0)
+		_piv_s = _piv_s.lerp(target, 1.0 - exp(-dt * 12.0))
+		var back := Vector3(sin(close_yaw), 0, cos(close_yaw))
+		var right := Vector3(-back.z, 0, back.x)
+		var want := _piv_s - back * 2.6 * cos(close_pitch) + Vector3(0, 2.6 * sin(close_pitch) + 0.15, 0) - right * 0.55
+		# spring arm: never through walls
+		var hit := ray(_piv_s, want)
+		if not hit.is_empty(): want = _piv_s + (hit.position - _piv_s) * 0.85
+		cam.position = want
+		cam.look_at(_piv_s + back * 4.0 - right * 0.55 + Vector3(0, -0.1, 0), Vector3.UP)
+	if shake > 0.0:
+		cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.15
+
+func set_view(v: String) -> void:
+	view = v
+	if v == "close":
+		if leader == null or not leader.alive(): leader = crew.filter(func(c): return c.alive())[0]
+		close_yaw = leader.yaw; close_pitch = 0.12
+		_piv_s = leader.position + Vector3(0, 1.55, 0)
+		for c in crew: c.follow_leader = leader; c.order_lock = 0.0
+		cam.fov = 62.0
+	else:
+		piv = leader.position if leader else piv
+		_piv_s = piv
+		for c in crew: c.follow_leader = null
+		cam.fov = 42.0
+	hud.set_view(v)
+
+func focus(u: Unit) -> void:
+	piv = Vector3(u.position.x, 0, u.position.z)
+
+# ------------------------------------------------------------------ input (world taps, drag, pinch)
+func _unhandled_input(ev: InputEvent) -> void:
+	if paused: return
+	if ev is InputEventScreenTouch:
+		if ev.pressed:
+			touches[ev.index] = ev.position
+			if touches.size() == 1: _drag_start = ev.position; _dragged = false
+			if touches.size() == 2: _pinch_d = touches.values()[0].distance_to(touches.values()[1])
+		else:
+			touches.erase(ev.index)
+			if touches.is_empty() and not _dragged: _tap(ev.position)
+	elif ev is InputEventScreenDrag:
+		touches[ev.index] = ev.position
+		if ev.position.distance_to(_drag_start) > 14.0: _dragged = true
+		if touches.size() == 2:
+			var d: float = touches.values()[0].distance_to(touches.values()[1])
+			if _pinch_d > 0.0 and view == "tactics": cam_dist = clamp(cam_dist * _pinch_d / d, 8.0, 46.0)
+			_pinch_d = d
+		elif touches.size() == 1:
+			if view == "tactics":
+				var k := cam_dist * 0.0016
+				var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw)); var rt := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+				piv -= rt * ev.relative.x * k - fwd * ev.relative.y * k * 1.3
+				piv.x = clamp(piv.x, -6, 66); piv.z = clamp(piv.z, -4, 36)
+			else:
+				close_yaw -= ev.relative.x * 0.006
+				close_pitch = clamp(close_pitch + ev.relative.y * 0.004, -0.35, 0.6)
+	elif ev is InputEventMouseButton and ev.pressed and view == "tactics":
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = max(8.0, cam_dist * 0.9)
+		if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = min(46.0, cam_dist * 1.1)
+
+func _tap(sp: Vector2) -> void:
+	hud.close_menu()
+	# units first (screen-space pick)
+	var best: Unit = null; var bd := 46.0
+	for u in units:
+		if not u.visible: continue
+		if cam.is_position_behind(u.position + Vector3(0, 1, 0)): continue
+		var s := cam.unproject_position(u.position + Vector3(0, 0.9, 0))
+		var d := s.distance_to(sp)
+		if d < bd: bd = d; best = u
+	if best:
+		_tap_unit(best, sp); return
+	# tapes
+	if not tapes_taken and not cam.is_position_behind(tapes_node.position) and cam.unproject_position(tapes_node.position).distance_to(sp) < 50:
+		hud.menu(sp, [["Grab the tapes", func(): order_tapes(_closest(selected, tapes_node.position))]]); return
+	# world ray
+	var o := cam.project_ray_origin(sp); var dir := cam.project_ray_normal(sp)
+	var hit := ray(o, o + dir * 200.0)
+	if not hit.is_empty() and hit.collider and hit.collider.has_meta("door"):
+		_door_menu(hit.collider.get_meta("door"), sp); return
+	# doors by proximity of the ground hit
+	var gp = _ground(o, dir)
+	if gp != null:
+		for d in level.doors:
+			if Vector2(d.position.x - gp.x, d.position.z - gp.z).length() < 0.9 and not d.broken:
+				_door_menu(d, sp); return
+		if selected.is_empty(): return
+		order_move(gp, false)
+
+func _ground(o: Vector3, dir: Vector3):
+	if abs(dir.y) < 0.001: return null
+	var t := -o.y / dir.y
+	if t < 0: return null
+	return o + dir * t
+
+func _tap_unit(u: Unit, sp: Vector2) -> void:
+	if u.team == "crew":
+		if u.alive():
+			if selected.size() == 1 and selected[0] == u: focus(u)
+			select([u])
+		return
+	var actor: Unit = _closest(selected.filter(func(c): return c.can_act()), u.position)
+	if actor == null: return
+	if u.team == "civ":
+		if u.state == Unit.S.HOSTAGE: hud.menu(sp, [["Free %s" % u.nick, func(): order_free(actor, u)]])
+		return
+	var items := []
+	if u.state == Unit.S.COMPLY: items.append(["Zip-tie him", func(): order_restrain(actor, u)])
+	elif u.state == Unit.S.DOWN and not u.down_lethal and not u.get_meta("tied", false):
+		items.append(["Zip-tie him", func():
+			actor.move_to(u.position + (actor.position - u.position).normalized() * 0.8, false, func():
+				actor.do_action("Fixing_Kneeling", 1.4, func(): u.set_meta("tied", true); arrests += 1; msg_crew(actor, "Cuffed while he's out."); _update_objectives()))])
+	elif u.active_enemy():
+		items.append(["HANDS UP! (shout)", func(): shout(actor)])
+		if u.state != Unit.S.ALERT: items.append(["Sneak up & knock out", func(): order_takedown(actor, u)])
+		items.append(["Open fire", func(): actor.order_lock = 999.0; actor.face(u.position); shoot(actor, u)])
+	if items.size() > 0: hud.menu(sp, items)
+
+func _door_menu(d: Door, sp: Vector2) -> void:
+	var items := []
+	var has_otis := selected.any(func(u): return u.key == "sparks" and u.can_act())
+	var has_tide := selected.any(func(u): return u.key == "drift" and u.can_act())
+	var many := selected.filter(func(u): return u.can_act()).size() >= 2
+	if many:
+		items.append(["Stack up", func(): order_door(d, "stack")])
+		items.append(["Open & clear", func(): order_door(d, "clear")])
+		items.append(["Flash & clear (%d)" % flashbangs, func(): order_door(d, "flash")])
+		if has_otis: items.append(["Breach & clear (%d)" % charges, func(): order_door(d, "breach")])
+	if d.locked and has_tide: items.append(["Pick the lock", func(): order_door(d, "pick")])
+	if not d.is_open and not d.broken: items.append(["Open quietly", func(): order_door(d, "open")])
+	elif d.is_open and not d.broken: items.append(["Close", func(): order_door(d, "close")])
+	if not many: items.append(["Select the squad for SWAT entries", func(): select(crew.filter(func(c): return c.alive()))])
+	hud.menu(sp, items, d.door_name + (" — LOCKED" if d.locked else ""))
+
+func _centroid(list: Array) -> Vector3:
+	var c := Vector3.ZERO
+	for u in list: c += u.position
+	return c / max(1, list.size())
+
+func _closest(list: Array, p: Vector3) -> Unit:
+	var b: Unit = null; var bd := 1e9
+	for u in list:
+		if u == null: continue
+		var d: float = u.position.distance_to(p)
+		if d < bd: bd = d; b = u
+	return b
+
+func _find(list: Array, k: String) -> Unit:
+	for u in list:
+		if u.key == k: return u
+	return null
+
+# ------------------------------------------------------------------ close-view controls (called by HUD)
+func close_move(v: Vector2, running: bool) -> void:
+	if leader == null or not leader.can_act() or leader.state == Unit.S.ACTION: return
+	if v.length() < 0.15:
+		if leader.moving() and leader.path.size() == 2 and leader.get_meta("stick", false): leader.stop()
+		leader.set_meta("stick", false)
+		return
+	var back := Vector3(sin(close_yaw), 0, cos(close_yaw)); var right := Vector3(-back.z, 0, back.x)
+	var dir := (back * -v.y + right * v.x).normalized()
+	var to := leader.position + dir * 0.9
+	if level.walkable(to):
+		leader.path = PackedVector3Array([leader.position, to]); leader.path_i = 1
+		leader.run = running and v.length() > 0.85
+		leader.set_meta("stick", true)
+		leader.order_lock = 0.0
+
+func close_fire() -> void:
+	if leader == null or not leader.can_act() or leader.fire_cd > 0.0: return
+	var center := get_viewport().get_visible_rect().size * Vector2(0.5, 0.45)
+	var best: Unit = null; var bd := 90.0
+	for e in enemies:
+		if not e.alive() or e.state == Unit.S.RESTRAINED: continue
+		if cam.is_position_behind(e.chest()): continue
+		var d := cam.unproject_position(e.chest()).distance_to(center)
+		if d < bd and los(leader.eye(), e.chest()): bd = d; best = e
+	leader.target_yaw = close_yaw + PI
+	leader.fire_cd = 0.45
+	if best:
+		shoot(leader, best)
+	else:
+		leader.play_once("Pistol_Shoot", 0.05)
+		var o := cam.project_ray_origin(center); var dir := cam.project_ray_normal(center)
+		var hit := ray(o, o + dir * 60.0)
+		_tracer(leader.chest() + leader.forward() * 0.4, hit.position if not hit.is_empty() else o + dir * 60.0, Color(1, 0.85, 0.5))
+		for e in enemies:
+			if e.state in [Unit.S.IDLE, Unit.S.PATROL, Unit.S.SUSPICIOUS] and e.position.distance_to(leader.position) < 16.0: e.go_alert(leader.position, false)
+
+func close_act() -> void:
+	if leader == null or not leader.can_act(): return
+	var p := leader.position
+	# nearest thing worth doing
+	for e in enemies:
+		if e.state == Unit.S.COMPLY and e.position.distance_to(p) < 2.2: order_restrain(leader, e); return
+	for e in enemies:
+		if e.active_enemy() and e.state != Unit.S.ALERT and e.position.distance_to(p) < 2.0: order_takedown(leader, e); return
+	for h in civs:
+		if h.state == Unit.S.HOSTAGE and h.position.distance_to(p) < 2.2: order_free(leader, h); return
+	if not tapes_taken and tapes_node.position.distance_to(p) < 2.5: order_tapes(leader); return
+	var d: Door = null; var bd := 2.2
+	for dd in level.doors:
+		var k: float = dd.position.distance_to(p)
+		if k < bd and not dd.broken: bd = k; d = dd
+	if d:
+		var side := d.side_of(p)
+		if d.is_open: d.close()
+		elif not d.open(side):
+			if leader.key == "drift": order_door(d, "pick")
+			else: msg_crew(leader, "Locked. Tide can pick it — or Otis can blow it.")

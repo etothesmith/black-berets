@@ -1,0 +1,524 @@
+class_name Unit
+extends Node3D
+## One person in the world: a crew operator, a HALBERD contractor, or a neighbour held hostage.
+
+enum S { IDLE, MOVE, PATROL, SUSPICIOUS, SEARCH, ALERT, ALARM_RUN, FLASHED, COMPLY, RESTRAINED, DOWN, HOSTAGE, FREED, ACTION }
+
+var game: Node
+var level: Level
+var team := "crew"              # crew | enemy | civ
+var key := ""
+var nick := ""
+var hp := 100.0
+var state := S.IDLE
+var model: Node3D
+var ap: AnimationPlayer
+var skel: Skeleton3D
+var gun: Node3D
+var cur_anim := ""
+
+# movement
+var path := PackedVector3Array()
+var path_i := 0
+var run := false
+var crouched := false
+var yaw := 0.0
+var target_yaw := 0.0
+var aim_yaw_override := false
+var speed_mult := 1.0
+var _repath_t := 0.0
+var _goal := Vector3.ZERO
+var arrived_cb: Callable
+
+# combat / senses
+var target: Unit
+var fire_cd := 0.0
+var react_t := 0.0
+var suspicion := 0.0
+var last_seen := Vector3.ZERO
+var flashed_t := 0.0
+var route: Array = []
+var route_i := 0
+var wait_t := 0.0
+var home := Vector3.ZERO
+var home_yaw := 0.0
+var surprised := true          # never been alerted: big compliance bonus
+var shout_t := 0.0
+var comply_resist := 0.0       # personal stubbornness
+var accuracy := 0.6
+var weapon := "pistol"
+var down_lethal := false
+var watched_by := 0
+var action_t := 0.0
+var action_cb: Callable
+var follow_leader: Unit
+var order_lock := 0.0          # crew: seconds an explicit order keeps them from auto-follow
+var injured := false
+
+# visuals
+var ring: MeshInstance3D
+var cone: MeshInstance3D
+var cone_mesh: ImmediateMesh
+var cone_mat: StandardMaterial3D
+var _cone_t := 0.0
+var marker: Label3D
+
+const EYE := 1.6
+const GUN_ROT := Vector3(0, 0, -90)
+const GUN_POS := Vector3(0.0, 0.1, 0.02)
+const CHEST := 1.3
+
+func setup(g: Node, lv: Level, t: String, k: String, pos: Vector3, y: float) -> void:
+	game = g; level = lv; team = t; key = k; position = pos; yaw = y; target_yaw = y
+	home = pos; home_yaw = y
+	model = Outfit.make(k); add_child(model)
+	model.rotation.y = 0
+	ap = model.find_child("AnimationPlayer", true, false)
+	skel = model.find_child("Skeleton3D", true, false)
+	rotation.y = yaw
+	comply_resist = randf_range(-0.15, 0.2)
+	if team == "crew":
+		_attach_gun({"hawk": "Pistol_1", "ghost": "Revolver_1", "sparks": "Shotgun_1", "drift": "Pistol_3"}.get(k, "Pistol_1"))
+		weapon = {"hawk": "pistol", "ghost": "rifle", "sparks": "shotgun", "drift": "pistol"}.get(k, "pistol")
+		accuracy = {"hawk": 0.78, "ghost": 0.92, "sparks": 0.7, "drift": 0.72}.get(k, 0.7)
+		_make_ring()
+	elif team == "enemy":
+		_attach_gun("Pistol_3" if k == "officer" else "SubmachineGun_1")
+		accuracy = 0.42 if k == "guard" else 0.5
+		hp = 100.0
+		_make_cone()
+		_make_marker()
+	else:
+		_make_marker()
+	play("Idle", 0.0)
+
+func _attach_gun(name: String) -> void:
+	var ba := BoneAttachment3D.new(); ba.bone_name = "hand_r"; skel.add_child(ba)
+	var s: PackedScene = load("res://assets/guns/%s.glb" % name)
+	if s == null: return
+	var g: Node3D = s.instantiate()
+	# normalise the model: longest axis -> real-world length, centred on the grip
+	var aabb := AABB(); var first := true
+	for m in g.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (m as MeshInstance3D).transform * (m as MeshInstance3D).get_aabb()
+		if first: aabb = a; first = false
+		else: aabb = aabb.merge(a)
+	var L: float = max(aabb.size.x, max(aabb.size.y, aabb.size.z))
+	var want: float = {"Pistol": 0.22, "Revolver": 0.27, "Shotgun": 0.78, "SubmachineGun": 0.5, "AssaultRifle": 0.85}.get(name.split("_")[0], 0.3)
+	var k = want / max(L, 0.001)
+	gun = Node3D.new(); ba.add_child(gun)
+	g.scale = Vector3.ONE * k
+	g.position = -aabb.get_center() * k + Vector3(0, 0, aabb.size.z * k * 0.25)
+	gun.add_child(g)
+	gun.rotation_degrees = GUN_ROT
+	gun.position = GUN_POS
+
+func _make_ring() -> void:
+	ring = MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.5; tm.rings = 24
+	ring.mesh = tm; ring.scale = Vector3(1, 0.05, 1); ring.position.y = 0.04
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.3, 1.0, 0.45); m.emission_enabled = true; m.emission = Color(0.3, 1.0, 0.45); m.emission_energy_multiplier = 1.5
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = m; ring.visible = false; add_child(ring)
+
+func _make_marker() -> void:
+	marker = Label3D.new(); marker.position.y = 2.25; marker.font_size = 52; marker.pixel_size = 0.005
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; marker.no_depth_test = true; marker.outline_size = 14
+	marker.text = ""; add_child(marker)
+
+func _make_cone() -> void:
+	cone = MeshInstance3D.new(); cone_mesh = ImmediateMesh.new(); cone.mesh = cone_mesh
+	cone_mat = StandardMaterial3D.new(); cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cone_mat.vertex_color_use_as_albedo = true
+	cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED; cone_mat.no_depth_test = false
+	cone.material_override = cone_mat; cone.top_level = true
+	add_child(cone)
+
+# ------------------------------------------------------------------ state helpers
+func alive() -> bool:
+	return state != S.DOWN
+
+func active_enemy() -> bool:
+	return team == "enemy" and state not in [S.DOWN, S.RESTRAINED, S.COMPLY]
+
+func can_act() -> bool:
+	return state not in [S.DOWN, S.RESTRAINED, S.COMPLY, S.FLASHED, S.HOSTAGE]
+
+func set_selected(on: bool) -> void:
+	if ring: ring.visible = on
+
+func play(anim: String, blend := 0.2, spd := 1.0) -> void:
+	if anim == cur_anim or ap == null: return
+	if not ap.has_animation(anim): return
+	cur_anim = anim
+	ap.play(anim, blend, spd)
+
+func play_once(anim: String, blend := 0.15, spd := 1.0) -> void:
+	if ap == null or not ap.has_animation(anim): return
+	cur_anim = anim
+	ap.play(anim, blend, spd)
+	ap.seek(0.0, true)
+
+# ------------------------------------------------------------------ movement
+func move_to(p: Vector3, running := false, cb := Callable()) -> void:
+	_goal = p
+	path = level.find_path(position, p)
+	path_i = 1 if path.size() > 1 else 0
+	if path.size() > 0 and path[path.size() - 1].distance_to(p) < 0.8:
+		path[path.size() - 1] = Vector3(p.x, 0, p.z)
+	run = running
+	arrived_cb = cb
+	if team == "crew" and state in [S.IDLE, S.MOVE]: state = S.MOVE   # an action in progress finishes first
+
+func stop() -> void:
+	path = PackedVector3Array(); path_i = 0
+
+func moving() -> bool:
+	return path.size() > 0 and path_i < path.size()
+
+func _step_move(dt: float) -> void:
+	if not moving(): return
+	var tgt := path[path_i]
+	var to := Vector3(tgt.x - position.x, 0, tgt.z - position.z)
+	var d := to.length()
+	var spd := (3.6 if run else 1.75) * speed_mult
+	if crouched: spd = 1.2 * speed_mult
+	if d < 0.12:
+		path_i += 1
+		if path_i >= path.size():
+			path = PackedVector3Array()
+			if arrived_cb.is_valid():
+				var cb := arrived_cb; arrived_cb = Callable(); cb.call()
+		return
+	var step: float = min(d, spd * dt)
+	var dir := to / d
+	for dr in level.doors:
+		if not dr.is_open and not dr.broken and not dr.locked and dr.position.distance_to(position + dir * 0.5) < 0.75:
+			dr.open(dr.side_of(position))
+	# gentle separation from friends so the squad never stacks into one body
+	var push := Vector3.ZERO
+	for u in game.units:
+		if u == self or not u.alive(): continue
+		var o: Vector3 = position - u.position; o.y = 0
+		var l := o.length()
+		if l < 0.6 and l > 0.001: push += o / l * (0.6 - l)
+	var nxt := position + dir * step + push * dt * 2.0
+	if level.walkable(nxt): position = nxt
+	else: position += dir * step
+	if not aim_yaw_override: target_yaw = atan2(dir.x, dir.z)
+
+func _step_turn(dt: float) -> void:
+	yaw = lerp_angle(yaw, target_yaw, 1.0 - exp(-dt * 10.0))
+	rotation.y = yaw
+
+func face(p: Vector3) -> void:
+	var d := p - position
+	if Vector2(d.x, d.z).length() > 0.05: target_yaw = atan2(d.x, d.z)
+
+func forward() -> Vector3:
+	return Vector3(sin(yaw), 0, cos(yaw))
+
+# ------------------------------------------------------------------ senses
+func eye() -> Vector3: return position + Vector3(0, EYE if not crouched else 1.05, 0)
+func chest() -> Vector3: return position + Vector3(0, CHEST if not crouched else 0.85, 0)
+
+func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
+	var to := u.position - position; to.y = 0
+	var d := to.length()
+	var r := rng
+	if u.crouched: r *= 0.62
+	if game.is_dark(u.position): r *= 0.7
+	if d > r: return false
+	if d > 1.6:
+		var ang := rad_to_deg(forward().angle_to(to.normalized()))
+		if ang > fov_deg * 0.5: return false
+	return game.los(eye(), u.chest())
+
+func hears(u: Unit) -> bool:
+	if not u.moving() or u.crouched: return false
+	var d := position.distance_to(u.position)
+	return d < (6.0 if u.run else 2.5) and game.los(eye(), u.chest(), true)
+
+# ------------------------------------------------------------------ main loop
+func _process(dt: float) -> void:
+	if game == null or game.paused: return
+	fire_cd -= dt; shout_t -= dt; order_lock -= dt
+	if state == S.DOWN:
+		return
+	if state == S.FLASHED:
+		flashed_t -= dt
+		if flashed_t <= 0.0:
+			state = S.ALERT if team == "enemy" else S.IDLE
+			surprised = false
+	if state == S.ACTION:
+		action_t -= dt
+		if action_t <= 0.0:
+			state = S.IDLE
+			if action_cb.is_valid():
+				var cb := action_cb; action_cb = Callable(); cb.call()
+	match team:
+		"enemy": _enemy_ai(dt)
+		"crew": _crew_ai(dt)
+		"civ": _civ_ai(dt)
+	if state not in [S.ACTION, S.COMPLY, S.RESTRAINED, S.HOSTAGE, S.FLASHED]:
+		_step_move(dt)
+	_step_turn(dt)
+	_animate()
+	if cone and game.view == "tactics": _update_cone(dt)
+	elif cone: cone.visible = false
+
+func _animate() -> void:
+	match state:
+		S.ACTION, S.DOWN: return
+		S.COMPLY: play("Idle_No" if false else "Crouch_Idle", 0.25); return
+		S.RESTRAINED: play("Sitting_Idle", 0.3); return
+		S.HOSTAGE: play("Sitting_Idle", 0.3); return
+		S.FLASHED: play("Hit_Head" if flashed_t > 3.6 else "Crouch_Idle", 0.2); return
+	if moving():
+		if crouched: play("Crouch_Fwd", 0.2, speed_mult)
+		elif run: play("Jog_Fwd", 0.2, speed_mult)
+		else: play("Walk", 0.2, speed_mult)
+	else:
+		if crouched: play("Crouch_Idle", 0.25)
+		elif target != null and target.alive() and fire_cd > -2.5: play("Pistol_Aim_Neutral", 0.15)
+		elif team == "enemy" and state == S.ALERT: play("Pistol_Idle", 0.25)
+		else: play("Idle", 0.3)
+
+# ------------------------------------------------------------------ enemy brain
+func _enemy_ai(dt: float) -> void:
+	if state in [S.COMPLY, S.RESTRAINED, S.FLASHED, S.ACTION]:
+		if marker:
+			marker.text = "GIVES UP" if state == S.COMPLY else ("CUFFED" if state == S.RESTRAINED else ("STUNNED" if state == S.FLASHED else ""))
+			marker.modulate = Color(1, 1, 0.6)
+		return
+	# perception
+	var seen: Unit = null; var best := 1e9
+	for u in game.crew:
+		if not u.alive(): continue
+		if sees(u) or hears(u):
+			var d := position.distance_to(u.position)
+			if d < best: best = d; seen = u
+	if seen:
+		last_seen = seen.position
+		if state == S.ALERT:
+			suspicion = 1.0
+		else:
+			var rate = 0.55 + 2.8 * clamp(1.0 - best / 12.0, 0.0, 1.0)
+			if seen.moving() and seen.run: rate *= 1.6
+			if game.is_dark(seen.position): rate *= 0.6
+			suspicion = min(1.0, suspicion + rate * dt)
+			if suspicion >= 1.0:
+				go_alert(seen.position, true)
+			elif suspicion > 0.3 and state != S.SUSPICIOUS:
+				state = S.SUSPICIOUS; stop(); face(last_seen); wait_t = 2.5
+	else:
+		suspicion = max(0.0, suspicion - dt * (0.12 if state == S.SEARCH else 0.25))
+	if marker:
+		marker.text = "!" if state in [S.ALERT, S.ALARM_RUN] else ("?" if state in [S.SUSPICIOUS, S.SEARCH] else "")
+		marker.modulate = Color(1, 0.25, 0.2) if marker.text == "!" else Color(1, 0.85, 0.3)
+	match state:
+		S.IDLE, S.PATROL:
+			if route.size() > 1:
+				state = S.PATROL
+				if not moving():
+					wait_t -= dt
+					if wait_t <= 0.0:
+						route_i = (route_i + 1) % route.size()
+						move_to(route[route_i], false, func(): wait_t = randf_range(1.5, 3.5))
+			else:
+				if not moving() and position.distance_to(home) > 0.4: move_to(home)
+				elif not moving(): target_yaw = home_yaw
+		S.SUSPICIOUS:
+			face(last_seen); wait_t -= dt
+			if wait_t <= 0.0:
+				if suspicion > 0.55:
+					state = S.SEARCH; move_to(last_seen, false, func(): wait_t = 3.0)
+				else:
+					state = S.IDLE; suspicion = 0.0
+		S.SEARCH:
+			if not moving():
+				wait_t -= dt; target_yaw += dt * 1.2
+				if wait_t <= 0.0: state = S.IDLE; suspicion = 0.0
+		S.ALERT:
+			_combat(dt, seen)
+		S.ALARM_RUN:
+			if seen and best < 5.0:
+				state = S.ALERT
+			elif not moving():
+				game.raise_alarm(self)
+				state = S.ALERT
+
+func go_alert(at: Vector3, shout_out := true) -> void:
+	if state in [S.DOWN, S.RESTRAINED, S.COMPLY]: return
+	var was := state
+	surprised = false
+	suspicion = 1.0
+	last_seen = at
+	if was == S.ALERT or was == S.ALARM_RUN: return
+	state = S.ALERT
+	react_t = randf_range(0.55, 0.9)
+	stop()
+	if shout_out:
+		game.msg_enemy(self, ["Intruders!", "Hey! Who's there?", "We got company!", "Contact!"].pick_random())
+		for e in game.enemies:
+			if e != self and e.state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH] and e.position.distance_to(position) < 11.0:
+				e.go_alert(at, false)
+	# someone runs for the alarm box
+	if not game.alarm_raised and not game.alarm_runner and level.room_at(position).is_empty() == false and randf() < 0.75:
+		game.alarm_runner = self
+		state = S.ALARM_RUN
+		move_to(level.spawns.alarm, true)
+
+func _combat(dt: float, seen: Unit) -> void:
+	# choose the closest visible operator
+	if seen: target = seen
+	if target and (not target.alive() or not sees(target, 200.0, 18.0)):
+		target = null
+	if target:
+		stop(); face(target.position)
+		react_t -= dt
+		if react_t <= 0.0 and fire_cd <= 0.0:
+			game.shoot(self, target)
+			fire_cd = randf_range(0.9, 1.4)
+	else:
+		# hunt the last known position, then hold
+		if not moving() and position.distance_to(last_seen) > 1.0:
+			move_to(last_seen, true)
+		elif not moving():
+			target_yaw += dt * 0.9
+
+## Reaction to "HANDS UP!" — returns true if he complies.
+func hear_command(guns_on_me: int, from: Unit) -> bool:
+	if not active_enemy(): return false
+	if state == S.FLASHED: return _comply()
+	var p := 0.32 + 0.16 * guns_on_me - comply_resist
+	if surprised: p += 0.3
+	if state == S.ALERT and target != null: p -= 0.22
+	if hp < 70.0: p += 0.2
+	if key == "officer": p -= 0.15
+	if randf() < clamp(p, 0.05, 0.95):
+		return _comply()
+	surprised = false
+	go_alert(from.position, false)
+	react_t = min(react_t, 0.35)
+	return false
+
+func _comply() -> bool:
+	state = S.COMPLY; stop(); target = null
+	if gun: gun.visible = false
+	game.on_comply(self)
+	return true
+
+func restrain() -> void:
+	state = S.RESTRAINED
+	if gun: gun.visible = false
+	if cone: cone.visible = false
+
+func flash(t: float) -> void:
+	if state in [S.DOWN, S.RESTRAINED]: return
+	if state == S.COMPLY: return
+	state = S.FLASHED; flashed_t = t; stop(); target = null; surprised = false
+	play_once("Hit_Head", 0.1)
+
+func take_hit(dmg: float, from: Unit) -> void:
+	if state == S.DOWN: return
+	hp -= dmg
+	if team == "enemy":
+		surprised = false
+		if state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH]: go_alert(from.position)
+	if team == "crew": injured = true
+	if hp <= 0.0:
+		go_down(true)
+	else:
+		play_once("Hit_Chest", 0.08)
+		if team == "enemy" and state == S.COMPLY: pass
+
+func go_down(by_gunfire := false) -> void:
+	state = S.DOWN; stop(); target = null; down_lethal = by_gunfire
+	play_once("Death01", 0.12)
+	if cone: cone.visible = false
+	if marker: marker.text = ""
+	if ring: ring.visible = false
+	game.on_down(self, by_gunfire)
+
+# ------------------------------------------------------------------ crew brain
+func _crew_ai(dt: float) -> void:
+	if not can_act() or state == S.ACTION: return
+	# fire discipline (SWAT rules): fire only on contractors who are engaging; order everyone else down
+	var threat: Unit = null; var best := 1e9
+	var shout_at: Unit = null
+	for e in game.enemies:
+		if not e.active_enemy(): continue
+		var d := position.distance_to(e.position)
+		if d > 16.0 or not game.los(eye(), e.chest()): continue
+		var engaging: bool = e.state in [S.ALERT, S.ALARM_RUN] and (e.target != null or e.fire_cd > -1.0 and e.state == S.ALERT and e.react_t <= 0.0 and e.target != null)
+		if engaging and d < best: best = d; threat = e
+		elif d < 9.0 and e.state in [S.ALERT, S.ALARM_RUN, S.SUSPICIOUS, S.SEARCH]: shout_at = e
+	if threat:
+		target = threat
+		aim_yaw_override = true; face(threat.position)
+		if fire_cd <= 0.0 and not (game.view == "close" and game.leader == self):
+			game.shoot(self, threat)
+			fire_cd = {"rifle": 1.3, "shotgun": 1.2}.get(weapon, 0.85) + randf() * 0.25
+	elif shout_at:
+		target = shout_at
+		aim_yaw_override = true; face(shout_at.position)
+		if shout_t <= 0.0 and game.squad_shout_t <= 0.0:
+			game.squad_shout_t = 2.2
+			game.shout(self)
+	else:
+		target = null
+		aim_yaw_override = false
+	# follow the leader in close view when idle
+	if follow_leader and follow_leader != self and order_lock <= 0.0 and not moving() and state in [S.IDLE, S.MOVE]:
+		var slot: Vector3 = game.formation_slot(self)
+		if position.distance_to(slot) > 1.6:
+			move_to(slot, follow_leader.run)
+			crouched = follow_leader.crouched
+	if state == S.MOVE and not moving(): state = S.IDLE
+
+func do_action(anim: String, t: float, cb: Callable, spd := 1.0) -> void:
+	state = S.ACTION; action_t = t; action_cb = cb; stop()
+	play_once(anim, 0.15, spd)
+
+# ------------------------------------------------------------------ hostages
+func _civ_ai(_dt: float) -> void:
+	if state == S.HOSTAGE:
+		if marker: marker.text = "HELP"; marker.modulate = Color(0.6, 0.9, 1.0); marker.font_size = 44
+		return
+	if state == S.FREED:
+		if marker: marker.text = ""
+		if not moving():
+			var ex: Rect2 = level.spawns.exfil
+			var goal := Vector3(ex.get_center().x, 0, ex.get_center().y)
+			if position.distance_to(goal) > 1.5: move_to(goal, true)
+			else:
+				game.on_hostage_safe(self); visible = false; state = S.DOWN
+
+# ------------------------------------------------------------------ vision cone
+func _update_cone(dt: float) -> void:
+	_cone_t -= dt
+	cone.visible = active_enemy()
+	if _cone_t > 0.0 or not cone.visible: return
+	_cone_t = 0.1
+	var col := Color(1, 1, 0.85, 0.22)
+	if state == S.SUSPICIOUS or state == S.SEARCH or suspicion > 0.25: col = Color(1, 0.85, 0.2, 0.2)
+	if state in [S.ALERT, S.ALARM_RUN]: col = Color(1, 0.2, 0.15, 0.24)
+	var o := position + Vector3(0, 0.12, 0)
+	var rng := 13.0
+	var n := 14; var half := deg_to_rad(55.0)
+	cone_mesh.clear_surfaces()
+	cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev := Vector3.ZERO
+	for i in range(n + 1):
+		var a := yaw - half + 2.0 * half * float(i) / n
+		var dir := Vector3(sin(a), 0, cos(a))
+		var r := rng
+		var hit: Dictionary = game.ray(o + Vector3(0, 1.0, 0), o + Vector3(0, 1.0, 0) + dir * rng)
+		if not hit.is_empty(): r = (hit.position - (o + Vector3(0, 1.0, 0))).length()
+		var p := o + dir * r
+		if i > 0:
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.6)); cone_mesh.surface_add_vertex(o)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.35)); cone_mesh.surface_add_vertex(prev)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.35)); cone_mesh.surface_add_vertex(p)
+		prev = p
+	cone_mesh.surface_end()

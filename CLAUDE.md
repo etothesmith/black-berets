@@ -4,6 +4,13 @@ You are the lead developer on a game that is meant to win awards. Coach Smith (t
 
 Reference bar: Desperados III, Shadow Tactics, Shadow Gambit (Mimimi), Commandos Origins. Mimimi's own rule: readability comes first — big shapes and colour over small granular detail; the important things pop; nothing the player needs is hidden.
 
+## 0. Where the game lives (Dec 2026 rebuild)
+- The live game is the **Godot 4.4 project in `godot/`** (GL Compatibility renderer). The web build is exported to `play/` (preset "Web", single-threaded, so it runs on GitHub Pages with no special headers). The three.js game at the repo root is the old version, kept for reference.
+- Characters: Quaternius UAL mannequins (CC0, 86 animations) dressed by `godot/scripts/outfit.gd`, which projects the Gemini outfit sheets onto the body. Heads are never painted from the art — they are sculpted in the shader (skin, hair/hat cap, eyes, brows).
+- World: `level.gd`. Units/AI: `unit.gd`. Orders, SWAT entries, camera, input: `game.gd`. Touch HUD: `hud.gd`.
+- Test rig: `xvfb-run Godot --rendering-driver opengl3 res://scenes/main.tscn -- out=shot.png --autostart [close] [autoplay]`. `autoplay` runs a scripted mission and logs states — run it after any gameplay change.
+- After changing anything in `godot/`, re-export to `play/` before committing.
+
 ## 1. Before you change anything visual, look at it
 - Serve the folder (`python3 -m http.server`) and screenshot with Playwright + Chrome (swiftshader is fine).
 - Always look at three things: the 2D top-down view, the 3rd-person view in a mission, and a character lineup (all keys of `C3_DEF` side by side, front view, neutral light).
@@ -34,6 +41,6 @@ Measurable targets for a 1.0-unit-tall adult:
 
 ## 5. Process
 - Read this file and the Design Script before starting. Keep changes inside the existing structure (each file patches the one before it).
-- Bump the `?v=` cache-busting stamp in index.html for every file you change.
+- Old three.js game: bump the `?v=` cache-busting stamp in index.html for every file you change. Godot game: re-export `play/`.
 - Commit with a message that says what the player will notice. Push to `main` on etothesmith/black-berets.
 - If a change makes something look worse anywhere, it is not finished.

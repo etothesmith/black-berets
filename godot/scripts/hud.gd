@@ -1,0 +1,244 @@
+class_name Hud
+extends CanvasLayer
+## Phone HUD: squad bar, objectives, comms log, context menus, view toggle, close-view joystick + action buttons,
+## briefing and the end-of-mission report.
+
+var game: Node
+var root: Control
+var squad_box: HBoxContainer
+var obj_label: RichTextLabel
+var comms: VBoxContainer
+var menu_panel: PanelContainer
+var tac_buttons: Control
+var close_buttons: Control
+var stick: Control
+var stick_knob: Control
+var stick_vec := Vector2.ZERO
+var stick_touch := -1
+var stick_center := Vector2.ZERO
+var run_toggle := false
+var brief: Control
+var white: ColorRect
+var alarm_bar: ColorRect
+var pings: Array = []
+var font_big := 30
+const GOLD := Color(0.98, 0.82, 0.38)
+const INK := Color(0.06, 0.05, 0.05, 0.86)
+
+func _style(bg: Color, border := Color(0, 0, 0, 0), r := 10) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = bg; s.set_corner_radius_all(r)
+	if border.a > 0: s.border_color = border; s.set_border_width_all(2)
+	s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 8; s.content_margin_bottom = 8
+	return s
+
+func _btn(text: String, cb: Callable, w := 150, h := 64, col := Color(0.12, 0.11, 0.1, 0.88)) -> Button:
+	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(w, h)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_stylebox_override("normal", _style(col, Color(1, 1, 1, 0.18)))
+	b.add_theme_stylebox_override("hover", _style(col.lightened(0.12), GOLD))
+	b.add_theme_stylebox_override("pressed", _style(GOLD.darkened(0.3), GOLD))
+	b.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+func build() -> void:
+	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
+	# objectives (top-left)
+	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", _style(INK)); op.position = Vector2(14, 12); root.add_child(op)
+	obj_label = RichTextLabel.new(); obj_label.bbcode_enabled = true; obj_label.fit_content = true; obj_label.custom_minimum_size = Vector2(470, 10)
+	obj_label.add_theme_font_size_override("normal_font_size", 20); obj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	op.add_child(obj_label); op.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# alarm strip
+	alarm_bar = ColorRect.new(); alarm_bar.color = Color(0.9, 0.1, 0.1, 0.0); alarm_bar.set_anchors_preset(Control.PRESET_TOP_WIDE); alarm_bar.custom_minimum_size = Vector2(0, 6); alarm_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(alarm_bar)
+	# comms (top-center/right)
+	comms = VBoxContainer.new(); comms.position = Vector2(520, 14); comms.custom_minimum_size = Vector2(620, 0); comms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comms.set_anchors_preset(Control.PRESET_TOP_RIGHT); comms.offset_left = -760; comms.offset_right = -20
+	root.add_child(comms)
+	# squad bar (bottom-left)
+	squad_box = HBoxContainer.new(); squad_box.add_theme_constant_override("separation", 10)
+	squad_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); squad_box.offset_left = 14; squad_box.offset_top = -150; squad_box.offset_bottom = -14
+	root.add_child(squad_box)
+	refresh_squad()
+	# tactics buttons (right)
+	tac_buttons = VBoxContainer.new(); (tac_buttons as VBoxContainer).add_theme_constant_override("separation", 10)
+	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -380; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
+	root.add_child(tac_buttons)
+	tac_buttons.add_child(_btn("HANDS UP!", func(): game.shout(game.leader), 170, 64, Color(0.45, 0.12, 0.08, 0.9)))
+	tac_buttons.add_child(_btn("CROUCH", func():
+		var c = not game.selected.any(func(u): return u.crouched)
+		for u in game.selected: u.crouched = c
+		refresh_squad(), 170))
+	tac_buttons.add_child(_btn("RUN HERE…", func(): run_toggle = not run_toggle; say("", "Next move order: " + ("RUN" if run_toggle else "walk"), 1.5), 170))
+	tac_buttons.add_child(_btn("ROTATE", func(): game.cam_yaw += PI / 4, 170))
+	tac_buttons.add_child(_btn("CLOSE VIEW", func(): game.set_view("close"), 170, 64, Color(0.1, 0.25, 0.14, 0.9)))
+	# close view controls
+	close_buttons = Control.new(); close_buttons.set_anchors_preset(Control.PRESET_FULL_RECT); close_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE; close_buttons.visible = false
+	root.add_child(close_buttons)
+	var cb := VBoxContainer.new(); cb.add_theme_constant_override("separation", 10)
+	cb.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); cb.offset_left = -200; cb.offset_top = -470; cb.offset_right = -14; cb.offset_bottom = -14
+	close_buttons.add_child(cb)
+	cb.add_child(_btn("FIRE", func(): game.close_fire(), 180, 96, Color(0.5, 0.1, 0.06, 0.92)))
+	cb.add_child(_btn("HANDS UP!", func(): game.shout(game.leader), 180, 64, Color(0.4, 0.14, 0.08, 0.9)))
+	cb.add_child(_btn("ACT", func(): game.close_act(), 180, 64))
+	cb.add_child(_btn("CROUCH", func(): if game.leader: game.leader.crouched = not game.leader.crouched, 180))
+	cb.add_child(_btn("TACTICS VIEW", func(): game.set_view("tactics"), 180, 64, Color(0.1, 0.25, 0.14, 0.9)))
+	# joystick
+	stick = Control.new(); stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); stick.offset_left = 30; stick.offset_top = -420; stick.offset_right = 330; stick.offset_bottom = -170
+	stick.mouse_filter = Control.MOUSE_FILTER_STOP; close_buttons.add_child(stick)
+	var ring := Panel.new(); ring.add_theme_stylebox_override("panel", _style(Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.3), 110)); ring.size = Vector2(220, 220); ring.position = Vector2(40, 15); ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; stick.add_child(ring)
+	stick_knob = Panel.new(); stick_knob.add_theme_stylebox_override("panel", _style(Color(GOLD, 0.6), Color(1, 1, 1, 0.6), 45)); stick_knob.size = Vector2(90, 90); stick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE; stick.add_child(stick_knob)
+	stick_center = Vector2(150, 125); stick_knob.position = stick_center - Vector2(45, 45)
+	stick.gui_input.connect(_stick_input)
+	var cross := Label.new(); cross.text = "+"; cross.add_theme_font_size_override("font_size", 40); cross.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	cross.set_anchors_preset(Control.PRESET_CENTER); cross.position = Vector2(-10, -45); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	close_buttons.add_child(cross)
+	cross.anchor_top = 0.45; cross.anchor_bottom = 0.45
+	# flash overlay
+	white = ColorRect.new(); white.color = Color(1, 1, 1, 0); white.set_anchors_preset(Control.PRESET_FULL_RECT); white.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(white)
+	set_view("tactics")
+
+func refresh_squad() -> void:
+	if squad_box == null: return
+	for c in squad_box.get_children(): c.queue_free()
+	for u in game.crew:
+		var sel: bool = game.selected.has(u)
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", _style(Color(0.08, 0.07, 0.06, 0.88), GOLD if sel else Color(1, 1, 1, 0.15), 10))
+		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); p.add_child(v)
+		var tr := TextureRect.new(); tr.texture = load("res://assets/ui/portrait_%s.png" % u.key); tr.custom_minimum_size = Vector2(92, 80)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		if not u.alive(): tr.modulate = Color(0.4, 0.3, 0.3)
+		v.add_child(tr)
+		var nm := Label.new(); nm.text = u.nick + (" ·low" if u.crouched else ""); nm.add_theme_font_size_override("font_size", 18); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.add_theme_color_override("font_color", GOLD if sel else Color(0.9, 0.88, 0.8)); v.add_child(nm)
+		var hp := ProgressBar.new(); hp.max_value = 100; hp.value = max(0, u.hp); hp.show_percentage = false; hp.custom_minimum_size = Vector2(92, 7)
+		var fill := StyleBoxFlat.new(); fill.bg_color = Color(0.3, 0.9, 0.4) if u.hp > 50 else Color(0.95, 0.5, 0.2); hp.add_theme_stylebox_override("fill", fill)
+		v.add_child(hp)
+		p.gui_input.connect(func(ev):
+			if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
+				if u.alive():
+					if game.selected.size() == 1 and game.selected[0] == u: game.focus(u)
+					game.select([u]))
+		squad_box.add_child(p)
+	var all := _btn("ALL", func(): game.select(game.crew.filter(func(c): return c.alive())), 86, 120)
+	squad_box.add_child(all)
+
+func set_view(v: String) -> void:
+	if tac_buttons == null: return
+	tac_buttons.visible = v == "tactics"
+	close_buttons.visible = v == "close"
+	squad_box.visible = true
+
+func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
+	var t := "[b][color=#f6d26a]CENTRAL AVENUE · LOS ANGELES · DEC 1969[/color][/b]\n"
+	for l in lines:
+		if l[1] == "—": continue
+		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])
+	t += "[color=#c8c0b0]Arrests %d   ·   Flashbangs %d   ·   Charges %d[/color]" % [arrests, flashes, charges]
+	obj_label.text = t
+
+func say(who: String, text: String, t := 3.0, col := Color(0.95, 0.9, 0.8)) -> void:
+	print("[%.1f] %s: %s" % [game.time if game else 0.0, who, text])
+	if comms == null: return
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _style(INK)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.custom_minimum_size = Vector2(700, 0); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", 22)
+	l.text = ("[color=#%s][b]%s[/b][/color]  " % [col.to_html(false), who] if who != "" else "") + text
+	p.add_child(l); comms.add_child(p)
+	while comms.get_child_count() > 4: comms.get_child(0).queue_free(); comms.remove_child(comms.get_child(0))
+	var tw := p.create_tween(); tw.tween_interval(t); tw.tween_property(p, "modulate:a", 0.0, 0.6); tw.tween_callback(p.queue_free)
+
+func menu(sp: Vector2, items: Array, title := "") -> void:
+	close_menu()
+	menu_panel = PanelContainer.new(); menu_panel.add_theme_stylebox_override("panel", _style(Color(0.05, 0.04, 0.04, 0.94), GOLD, 12))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); menu_panel.add_child(v)
+	if title != "":
+		var l := Label.new(); l.text = title; l.add_theme_font_size_override("font_size", 22); l.add_theme_color_override("font_color", GOLD); v.add_child(l)
+	for it in items:
+		var cb: Callable = it[1]
+		v.add_child(_btn(it[0], func(): close_menu(); cb.call(), 330, 58))
+	root.add_child(menu_panel)
+	await get_tree().process_frame
+	var vs := root.get_viewport_rect().size
+	menu_panel.position = Vector2(clamp(sp.x + 16, 10, vs.x - menu_panel.size.x - 10), clamp(sp.y - menu_panel.size.y / 2, 10, vs.y - menu_panel.size.y - 10))
+
+func close_menu() -> void:
+	if menu_panel and is_instance_valid(menu_panel): menu_panel.queue_free()
+	menu_panel = null
+
+func ping(p: Vector3, col: Color) -> void:
+	var mi := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.25; tm.outer_radius = 0.32; mi.mesh = tm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m; mi.position = p + Vector3(0, 0.05, 0); mi.scale = Vector3(1, 0.05, 1)
+	game.add_child(mi)
+	var tw := mi.create_tween(); tw.tween_property(mi, "scale", Vector3(2.4, 0.05, 2.4), 0.5); tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.5); tw.tween_callback(mi.queue_free)
+
+func flash_white(t: float) -> void:
+	white.color.a = 1.0
+	var tw := white.create_tween(); tw.tween_property(white, "color:a", 0.0, t)
+
+func alarm(on: bool) -> void:
+	alarm_bar.custom_minimum_size.y = 10 if on else 0
+
+func tick(_dt: float) -> void:
+	if game.alarm_raised:
+		alarm_bar.color.a = 0.5 + 0.4 * sin(Time.get_ticks_msec() * 0.008)
+	if game.view == "close":
+		var run := stick_vec.length() > 0.85
+		game.close_move(stick_vec, run)
+	# refresh hp occasionally
+	if Engine.get_process_frames() % 20 == 0: refresh_squad()
+
+func _stick_input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		if ev.pressed and stick_touch == -1:
+			stick_touch = ev.index; _stick_set(ev.position)
+		elif not ev.pressed and ev.index == stick_touch:
+			stick_touch = -1; stick_vec = Vector2.ZERO; stick_knob.position = stick_center - Vector2(45, 45)
+	elif ev is InputEventScreenDrag and ev.index == stick_touch:
+		_stick_set(ev.position)
+	stick.accept_event()
+
+func _stick_set(p: Vector2) -> void:
+	var d := (p - stick_center).limit_length(110.0)
+	stick_knob.position = stick_center + d - Vector2(45, 45)
+	stick_vec = d / 110.0
+
+# ------------------------------------------------------------------ briefing / end
+func show_briefing() -> void:
+	brief = Control.new(); brief.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(brief)
+	var bg := TextureRect.new(); bg.texture = load("res://assets/ui/mission_m1.jpg"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; brief.add_child(bg)
+	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.55); shade.set_anchors_preset(Control.PRESET_FULL_RECT); brief.add_child(shade)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.04, 0.03, 0.9), GOLD, 14))
+	p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -520; p.offset_right = 520; p.offset_top = -300; p.offset_bottom = 300
+	brief.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
+	var t := Label.new(); t.text = "BLACK BERETS"; t.add_theme_font_size_override("font_size", 54); t.add_theme_color_override("font_color", GOLD); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	var st := Label.new(); st.text = "Mission 1 · Central Avenue · Los Angeles · December 1969"; st.add_theme_font_size_override("font_size", 24); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(st)
+	var b := RichTextLabel.new(); b.bbcode_enabled = true; b.fit_content = true; b.custom_minimum_size = Vector2(980, 0); b.add_theme_font_size_override("normal_font_size", 22)
+	b.text = "HALBERD has been wiretapping the Party office from [b]Sutter Printing[/b], straight across the street. Last night they grabbed two neighbors who saw too much.\n\n[color=#f6d26a]• Seize the tapes · Free Mrs. Harris and Mr. Booker · Arrest Sutter's crew · Bring everyone home[/color]\n\n[b]Tactics view:[/b] tap a crew member to select, tap the ground to move. Tap a [b]door[/b] for SWAT entries — Stack up, Open & clear, Flash & clear, Breach & clear (Otis), Pick lock (Tide). Tap a guard to shout, sneak up, or zip-tie.\n[b]Close view:[/b] left stick moves, drag right side to look, FIRE / HANDS UP! / ACT.\nGuards see in cones — crouch in the dark. Gunfire and blasts bring the whole building. If someone reaches the alarm box, reinforcements come."
+	v.add_child(b)
+	var go := _btn("BEGIN MISSION", func(): game.start(), 360, 76, Color(0.45, 0.12, 0.08, 0.95)); go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(go)
+
+func hide_briefing() -> void:
+	if brief: brief.queue_free(); brief = null
+
+func show_end(win: bool, rows: Array, score: int) -> void:
+	var e := ColorRect.new(); e.color = Color(0, 0, 0, 0.72); e.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(e)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.04, 0.03, 0.95), GOLD, 14))
+	p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -430; p.offset_right = 430; p.offset_top = -300; p.offset_bottom = 300; e.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	var t := Label.new(); t.text = "MISSION COMPLETE" if win else "MISSION FAILED"; t.add_theme_font_size_override("font_size", 48)
+	t.add_theme_color_override("font_color", GOLD if win else Color(1, 0.4, 0.35)); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	for r in rows:
+		var h := HBoxContainer.new(); var a := Label.new(); a.text = r[0]; a.add_theme_font_size_override("font_size", 24); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := Label.new(); b.text = ("+%d" % r[1]) if r[1] >= 0 else str(r[1]); b.add_theme_font_size_override("font_size", 24)
+		b.add_theme_color_override("font_color", Color(0.5, 1, 0.6) if r[1] >= 0 else Color(1, 0.5, 0.45))
+		h.add_child(a); h.add_child(b); v.add_child(h)
+	var grade := "A" if score >= 100 else ("B" if score >= 75 else ("C" if score >= 50 else ("D" if score >= 25 else "F")))
+	var s := Label.new(); s.text = "SCORE %d   ·   RATING %s" % [score, grade]; s.add_theme_font_size_override("font_size", 34); s.add_theme_color_override("font_color", GOLD); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
+	var again := _btn("PLAY AGAIN", func(): game.get_tree().reload_current_scene(), 320, 70, Color(0.45, 0.12, 0.08, 0.95)); again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(again)
