@@ -258,6 +258,7 @@ func tick(dt: float) -> void:
 
 # ------------------------------------------------------------------ weather
 var _rain: CPUParticles3D
+var _snow := false
 var _splash: CPUParticles3D
 var _streaks: Array = []   # [mesh_instance, light_pos]
 const NO_RAIN := Vector4(22.0, 10.0, 46.0, 30.0)  # Sutter Printing, open-topped for the camera
@@ -286,16 +287,25 @@ void fragment() {
 
 ## Light December rain around the camera, splashes on the ground, glossy wet street,
 ## and lamps/neon smeared into long reflections on the asphalt.
-func rain(holes: Array = []) -> void:
+func rain(holes: Array = [], snow := false) -> void:
 	if holes.size() > 0: _holes = holes
 	_rain = CPUParticles3D.new(); _rain.amount = 1600 if Gfx.high() else 650; _rain.lifetime = 0.75; _rain.local_coords = false
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _rain.emission_box_extents = Vector3(17, 0.5, 17)
 	_rain.direction = Vector3(0.12, -1, 0.05); _rain.spread = 2.0; _rain.gravity = Vector3.ZERO
 	_rain.initial_velocity_min = 17.0; _rain.initial_velocity_max = 20.0
 	_rain.particle_flag_align_y = true
-	var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012)
-	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.14 if Gfx.high() else 0.32)); _rain.mesh = bm
+	if snow:
+		_rain.amount = 1800 if Gfx.high() else 700; _rain.lifetime = 4.5
+		_rain.direction = Vector3(0.25, -1, 0.1); _rain.spread = 20.0
+		_rain.initial_velocity_min = 1.6; _rain.initial_velocity_max = 2.6
+		_rain.gravity = Vector3(0.3, 0, 0); _rain.particle_flag_align_y = false
+		_rain.emission_box_extents = Vector3(17, 4, 17)
+	var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012) if not snow else Vector3(0.045, 0.045, 0.045)
+	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.14 if Gfx.high() else 0.32) if not snow else Color(0.95, 0.97, 1.0, 0.8)); _rain.mesh = bm
+	_snow = snow
 	lv.add_child(_rain)
+	if _snow:
+		return
 	_splash = CPUParticles3D.new(); _splash.amount = 500 if Gfx.high() else 170; _splash.lifetime = 0.32; _splash.local_coords = false
 	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _splash.emission_box_extents = Vector3(15, 0, 15)
 	_splash.gravity = Vector3.ZERO; _splash.initial_velocity_min = 0.0; _splash.initial_velocity_max = 0.0
@@ -337,10 +347,10 @@ func weather_tick() -> void:
 	var c := o + f * clampf(t, 0.0, 40.0)
 	var close := f.y > -0.45
 	if close: c = o + Vector3(f.x, 0, f.z).normalized() * 6.0   # close view: rain around the player
-	_rain.emission_box_extents = Vector3(7, 3, 7) if close else Vector3(17, 0.5, 17)
-	_rain.global_position.y = 5.5 if close else 13.0
+	_rain.emission_box_extents = Vector3(7, 3, 7) if close else (Vector3(17, 4, 17) if _snow else Vector3(17, 0.5, 17))
+	_rain.global_position.y = 5.5 if close else (9.0 if _snow else 13.0)
 	_rain.global_position = Vector3(c.x, _rain.global_position.y, c.z)
-	_splash.global_position = Vector3(c.x, 0.04, c.z)
+	if _splash: _splash.global_position = Vector3(c.x, 0.04, c.z)
 	var yaw := atan2(f.x, f.z)
 	for s in _streaks:
 		var mi: MeshInstance3D = s[0]; var p: Vector3 = s[1]

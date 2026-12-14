@@ -149,7 +149,7 @@ func set_view(v: String) -> void:
 	squad_box.visible = true
 
 func set_objectives(lines: Array, arrests: int, flashes: int, charges: int) -> void:
-	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969"}.get(Campaign.current, "")]
+	var t := "[b][color=#f6d26a]%s · %s[/color][/b]\n" % [Campaign.m().title.to_upper(), {1: "LOS ANGELES · DEC 1969", 2: "LA HARBOR · DEC 1969", 3: "CHICAGO · DEC 1969", 4: "CHICAGO · DEC 1969"}.get(Campaign.current, "")]
 	for l in lines:
 		if l[1] == "—": continue
 		t += ("[color=#7dff9a]DONE[/color]  [color=#9a9a8a]%s[/color]\n" % l[1]) if l[0] else ("[color=#f6d26a]•[/color] %s\n" % l[1])

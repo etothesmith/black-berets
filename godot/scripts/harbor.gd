@@ -209,6 +209,9 @@ func _crane(p: Vector3) -> void:
 # ---------------------------------------------------------------- fuel dump (bonus target)
 var fuel_center := Vector3(104, 0, 8)
 var tanks: Array = []
+var charge_center := Vector3(104, 0, 8)
+func wreck() -> void:
+	wreck_tanks()
 
 ## After Otis's charge: tanks burst into charred shells, each one burning.
 func wreck_tanks() -> void:

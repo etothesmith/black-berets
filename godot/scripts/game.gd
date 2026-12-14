@@ -163,6 +163,7 @@ var _rooms_announced := {}
 func _ready() -> void:
 	if "m2" in OS.get_cmdline_user_args(): Campaign.current = 2
 	if "m3" in OS.get_cmdline_user_args(): Campaign.current = 3
+	if "m4" in OS.get_cmdline_user_args(): Campaign.current = 4
 	add_child(Sfx.new())
 	level = Level.new(); add_child(level); level.build()
 	cam = Camera3D.new(); cam.fov = 42.0; cam.far = 200.0; add_child(cam); cam.current = true
@@ -180,8 +181,8 @@ func _ready() -> void:
 		var u := _spawn("enemy", e[0], e[1], e[2])
 		u.nick = "Sutter's man" if e[0] == "officer" else "Contractor"
 		if level.spawns.get("vip_index", -1) == ei:
-			vip = u; u.nick = "Kline"; u.set_meta("vip", true)
-			var tag := Label3D.new(); tag.text = "KLINE"; tag.font_size = 44; tag.pixel_size = 0.006; tag.position.y = 2.15
+			vip = u; u.nick = level.spawns.get("vip_name", "Kline"); u.set_meta("vip", true)
+			var tag := Label3D.new(); tag.text = u.nick.to_upper(); tag.font_size = 44; tag.pixel_size = 0.006; tag.position.y = 2.15
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.modulate = Color(1, 0.7, 0.2); tag.outline_size = 10; u.add_child(tag)
 		ei += 1
 		if e[3] != null: u.route = e[3]; u.state = Unit.S.PATROL
@@ -194,8 +195,8 @@ func _ready() -> void:
 	bomb_timer = level.spawns.get("timer", 0.0)
 	for dg in level.spawns.get("dogs", []):
 		var d = Dog.new(); add_child(d); d.setup(self, level, dg[0], dg[1]); dogs.append(d)
-	if level.harbor:
-		charge_marker = Label3D.new(); charge_marker.text = "FUEL DUMP\n(Otis: plant charge)"; charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
+	if level.spawns.has("charge_spot"):
+		charge_marker = Label3D.new(); charge_marker.text = Campaign.m().get("charge_marker", "FUEL DUMP\n(Otis: plant charge)"); charge_marker.font_size = 40; charge_marker.pixel_size = 0.01
 		charge_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; charge_marker.modulate = Color(1, 0.75, 0.3); charge_marker.outline_size = 10
 		charge_marker.position = level.spawns.charge_spot + Vector3(0, 3.0, 0); add_child(charge_marker)
 	select([crew[0]])
@@ -226,6 +227,8 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "autoplay_m4":
+			add_child(load("res://scripts/autoplay_m4.gd").new())
 		if a == "autoplay_m3":
 			add_child(load("res://scripts/autoplay_m3.gd").new())
 		if a == "autoplay_m2":
@@ -527,10 +530,10 @@ func body_found(by: Unit, b: Unit) -> void:
 func order_charge(u: Unit) -> void:
 	var spot: Vector3 = level.spawns.charge_spot
 	u.order_lock = 999.0
-	msg_crew(u, "Fuel dump? Oh, I been waiting all night for this one.")
+	msg_crew(u, Campaign.m().get("charge_quip", "Fuel dump? Oh, I been waiting all night for this one."))
 	u.move_to(level.nearest_walkable(spot), false, func():
 		if fuel_blown or u.position.distance_to(spot) > 2.5: return
-		u.face(level.harbor.fuel_center)
+		u.face(level.builder.charge_center)
 		u.do_action("Fixing_Kneeling", 2.4, func():
 			charges -= 1; _update_objectives()
 			msg_crew(u, "Charge set. Ninety seconds — nah, I'm lyin', it's eight. MOVE!")
@@ -540,9 +543,9 @@ func order_charge(u: Unit) -> void:
 func _blow_fuel() -> void:
 	if fuel_blown: return
 	fuel_blown = true
-	var c: Vector3 = level.harbor.fuel_center
+	var c: Vector3 = level.builder.charge_center
 	if charge_marker: charge_marker.queue_free()
-	level.harbor.wreck_tanks()
+	level.builder.wreck()
 	Sfx.at("breach", c, 12.0, 0.0); Sfx.at("flashbang", c, 6.0, 0.0); Sfx.duck(2.0)
 	shake = 1.0
 	# fireball: a bright flash, a rising orange plume, burning tanks
@@ -562,7 +565,7 @@ func _blow_fuel() -> void:
 		ps.color_ramp = g
 		add_child(ps)
 	hud.flash_white(0.35)
-	hud.stamp("FUEL DUMP — GONE")
+	hud.stamp(Campaign.m().get("charge_stamp", "FUEL DUMP — GONE"))
 	# everyone near is thrown down; the rest of the dock comes running
 	for e in enemies:
 		if not e.active_enemy(): continue
@@ -818,11 +821,13 @@ func _update_objectives() -> void:
 	if bombs.size() > 0:
 		var left := bomb_timer
 		lines.append([bombs_left() == 0, "%s (%d/%d) — 7:00 AM in %d:%02d" % [M.bombs, bombs.size() - bombs_left(), bombs.size(), int(left) / 60, int(left) % 60]])
-	lines.append([tapes_taken, M.pickup])
+	if not M.get("pickup_bonus", false): lines.append([tapes_taken, M.pickup])
 	if civs.size() > 0: lines.append([freed >= civs.size(), "%s (%d/%d)" % [M.hostages, freed, civs.size()]])
 	if vip: lines.append([vip_done(), M.vip])
 	lines.append([neutral >= enemies.size(), "Neutralize HALBERD — arrests preferred (%d/%d)" % [neutral, enemies.size()]])
 	if M.has("bonus"): lines.append([fuel_blown, M.bonus])
+	if M.has("charge_obj"): lines.append([fuel_blown, M.charge_obj])
+	if M.get("pickup_bonus", false): lines.append([tapes_taken, M.pickup])
 	if dogs.size() > 0: lines.append([false, "Dog treats: %d" % treats])
 	var ready := mission_ready()
 	lines.append([false, M.exfil if ready else "—"])
@@ -868,6 +873,7 @@ func vip_done() -> bool:
 
 func mission_ready() -> bool:
 	var M := Campaign.m()
+	if M.get("charge_required", false) and not fuel_blown: return false
 	return (tapes_taken or M.get("pickup_bonus", false)) and civs.all(func(c): return c.state != Unit.S.HOSTAGE) and vip_done() and bombs_left() == 0
 
 func _reinforcements() -> void:
@@ -888,9 +894,10 @@ func _end(win: bool) -> void:
 	rows.append([Campaign.m().pickup_score, 25 if tapes_taken else 0])
 	if civs.size() > 0: rows.append(["Neighbors rescued (%d)" % hostages_safe, hostages_safe * 20])
 	if vip:
-		var vs := "Kline arrested" if (vip.state == Unit.S.RESTRAINED or vip.get_meta("tied", false)) else ("Kline shot" if vip.down_lethal else ("Kline knocked out" if vip.state == Unit.S.DOWN else "Kline got away"))
-		rows.append([vs, {"Kline arrested": 30, "Kline knocked out": 18, "Kline shot": 4}.get(vs, 0)])
-	if level.harbor: rows.append(["Fuel dump destroyed" if fuel_blown else "Fuel dump intact", 20 if fuel_blown else 0])
+		var vn: String = vip.nick
+		var vk := "arrested" if (vip.state == Unit.S.RESTRAINED or vip.get_meta("tied", false)) else ("shot" if vip.down_lethal else ("knocked out" if vip.state == Unit.S.DOWN else "got away"))
+		rows.append(["%s %s" % [vn, vk], {"arrested": 30, "knocked out": 18, "shot": 4}.get(vk, 0)])
+	if level.spawns.has("charge_spot"): rows.append([Campaign.m().get("charge_done", "Fuel dump destroyed") if fuel_blown else Campaign.m().get("charge_fail", "Fuel dump intact"), 20 if fuel_blown else 0])
 	if bombs.size() > 0:
 		rows.append(["Firebombs defused (%d/%d)" % [bombs.size() - bombs_left(), bombs.size()], (bombs.size() - bombs_left()) * 25])
 		if win: rows.append(["Time to spare (%d s)" % int(bomb_timer), int(bomb_timer / 10.0)])
@@ -1005,9 +1012,9 @@ func _tap(sp: Vector2) -> void:
 	if not tapes_taken and not cam.is_position_behind(tapes_node.position) and cam.unproject_position(tapes_node.position).distance_to(sp) < 50:
 		hud.menu(sp, [[Campaign.m().pickup_short, func(): order_tapes(_closest(selected, tapes_node.position))]]); return
 	# fuel dump charge (mission 2 bonus)
-	if level.harbor and not fuel_blown and not cam.is_position_behind(level.spawns.charge_spot) and cam.unproject_position(level.spawns.charge_spot + Vector3(0, 1.5, 0)).distance_to(sp) < 70:
+	if level.spawns.has("charge_spot") and not fuel_blown and not cam.is_position_behind(level.spawns.charge_spot) and cam.unproject_position(level.spawns.charge_spot + Vector3(0, 1.5, 0)).distance_to(sp) < 70:
 		var otis: Unit = crew.filter(func(c): return c.nick == "Otis" and c.can_act()).front() if crew.any(func(c): return c.nick == "Otis" and c.can_act()) else null
-		if otis and charges > 0: hud.menu(sp, [["Otis: plant a charge on the fuel tanks", func(): order_charge(otis)]])
+		if otis and charges > 0: hud.menu(sp, [[Campaign.m().get("charge_menu", "Otis: plant a charge on the fuel tanks"), func(): order_charge(otis)]])
 		elif charges <= 0: hud.say("OTIS", "I'm out of charges, man.", 2.0, Color(0.55, 1.0, 0.6))
 		return
 	# world ray

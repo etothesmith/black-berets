@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797237030|4023088';
+const CACHE_VERSION = '1797237495|4277677';
 /** @type {string} */
 const CACHE_PREFIX = 'Black Berets-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
