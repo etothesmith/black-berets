@@ -119,6 +119,10 @@ func desk_lamp(p: Vector3) -> void:
 	var n := _node(Vector3.ZERO)
 	desk_lamp_at(n, p)
 	lv.lamps.append(Vector3(p.x, 0, p.z))
+	var dl: Light3D = null
+	for ch in n.get_children():
+		if ch is OmniLight3D: dl = ch
+	lv.interactables.append({"kind": "light", "name": "DESK LAMP", "pos": Vector3(p.x, 0, p.z), "light": dl, "icon_h": p.y + 0.6, "reach": 0.7})
 
 ## Steel filing cabinets in a row.
 func filing(p: Vector3, count := 2, rot := 0.0) -> void:
@@ -168,6 +172,7 @@ func hydrant(p: Vector3) -> void:
 	_cyl(n, Vector3(0, 0.66, 0), 0.08, 0.14, M.red, "y", 0.12)
 	_cyl(n, Vector3(0, 0.42, 0), 0.05, 0.36, M.red, "x")
 	lv.block_rect(p.x - 0.2, p.z - 0.2, p.x + 0.2, p.z + 0.2)
+	lv.interactables.append({"kind": "hydrant", "name": "FIRE HYDRANT", "pos": p, "node": n, "icon_h": 1.15, "reach": 0.7})
 
 func meter(p: Vector3) -> void:
 	var n := _node(p)
@@ -186,6 +191,7 @@ func trash_can(p: Vector3) -> void:
 	_cyl(n, Vector3(0, 0.45, 0), 0.28, 0.9, _m(Color(0.32, 0.33, 0.3), 0.55, 0.6), "y", 0.25)
 	_cyl(n, Vector3(0, 0.93, 0), 0.3, 0.06, M.steel)
 	lv.block_rect(p.x - 0.3, p.z - 0.3, p.x + 0.3, p.z + 0.3)
+	lv.interactables.append({"kind": "trash", "name": "TRASH CAN", "pos": p, "node": n, "icon_h": 1.4, "reach": 0.8})
 
 func mailbox(p: Vector3, rot := 0.0) -> void:
 	var n := _node(p, rot)
@@ -209,6 +215,7 @@ func phone_booth(p: Vector3, rot := 0.0) -> void:
 	var l := OmniLight3D.new(); l.light_color = Color(0.85, 0.92, 1.0); l.light_energy = 0.9; l.omni_range = 3.5
 	l.position = Vector3(0, 2.0, 0); n.add_child(l)
 	lv.lamps.append(Vector3(p.x, 0, p.z))
+	lv.interactables.append({"kind": "phone", "name": "PHONE BOOTH", "pos": p, "node": n, "icon_h": 2.9, "reach": 0.95})
 	_solid(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, 2.2)
 
 ## Neon sign on a facade, gently buzzing (flicker) and lighting the sidewalk in its colour.

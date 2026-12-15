@@ -282,6 +282,7 @@ func chest() -> Vector3: return position + Vector3(0, CHEST if not crouched else
 func sees(u: Unit, fov_deg := 110.0, rng := 13.0) -> bool:
 	var to := u.position - position; to.y = 0
 	var d := to.length()
+	if u.has_meta("hiding") and d > 1.2: return false
 	# a disguised Velvet passes — unless a supervisor gets a close look, or she's doing something no guard does
 	if u.disguised and u.carrying == null and not (key == "officer" and d < 4.5) and not (u.run and u.moving() and d < 8.0): return false
 	if u.swimming and d > 3.5: return false
@@ -390,7 +391,7 @@ func _enemy_ai(dt: float) -> void:
 	if _body_t <= 0.0 and state in [S.IDLE, S.PATROL, S.SUSPICIOUS, S.SEARCH]:
 		_body_t = 0.35
 		for b in game.enemies:
-			if b == self or b.body_seen or b.carried_by != null or not (b.state in [S.DOWN, S.RESTRAINED] or b.get_meta("tied", false)): continue
+			if b == self or b.body_seen or b.carried_by != null or b.get_meta("stashed", false) or not (b.state in [S.DOWN, S.RESTRAINED] or b.get_meta("tied", false)): continue
 			var to = b.position - position; to.y = 0
 			var lim := 3.0 if b.hidden_body else 12.0
 			if to.length() > lim: continue

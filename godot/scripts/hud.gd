@@ -181,9 +181,16 @@ func menu(sp: Vector2, items: Array, title := "") -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); menu_panel.add_child(v)
 	if title != "":
 		var l := Label.new(); l.text = title; l.add_theme_font_size_override("font_size", 22); l.add_theme_color_override("font_color", GOLD); v.add_child(l)
+	var cols := 2 if items.size() > 4 else 1
+	var holder: Container = v
+	if cols == 2:
+		var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g); holder = g
 	for it in items:
 		var cb: Callable = it[1]
-		v.add_child(_btn(it[0], func(): close_menu(); cb.call(), 330, 58))
+		var b := _btn(it[0], func(): close_menu(); cb.call(), 330 if cols == 1 else 300, 58)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size", 22)
+		holder.add_child(b)
 	root.add_child(menu_panel)
 	await get_tree().process_frame
 	var vs := root.get_viewport_rect().size

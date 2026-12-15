@@ -4,6 +4,7 @@ extends Node3D
 const CREW := [["hawk", "Deacon"], ["ghost", "Sol"], ["sparks", "Otis"], ["drift", "Tide"]]
 
 var level: Level
+var inter: Interact
 var hud: Hud
 var units: Array = []
 var crew: Array = []
@@ -32,6 +33,7 @@ var fill: OmniLight3D
 var touches := {}
 var _drag_start := Vector2.ZERO
 var _dragged := false
+var _press_ms := 0
 var _pinch_d := 0.0
 
 # mission
@@ -235,6 +237,7 @@ func _ready() -> void:
 	fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.88, 0.75); fill.light_energy = 0.0; fill.omni_range = 7.0
 	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
 	hud = Hud.new(); hud.game = self; add_child(hud)
+	inter = Interact.new(self); add_child(inter)
 	# crew
 	var roster: Array = Campaign.m().get("crew", CREW)
 	for i in roster.size():
@@ -292,6 +295,7 @@ func _ready() -> void:
 			if v.size() > 3: cam_yaw = deg_to_rad(float(v[3]))
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
+		if a == "tinteract": add_child(load("res://scripts/test_interact.gd").new())
 		if a.begins_with("tide="):
 			var tv := a.substr(5).split(",")
 			for c in crew:
@@ -940,6 +944,7 @@ func _process(dt: float) -> void:
 	if planning: _plan_viz_tick()
 	if paused or ended or planning: return
 	time += dt
+	inter.tick(dt)
 	squad_shout_t -= dt
 	heat = max(0.0, heat - dt * 0.6)
 	if reinf_t > 0.0:
@@ -1059,11 +1064,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		if ev.pressed:
 			touches[ev.index] = ev.position
-			if touches.size() == 1: _drag_start = ev.position; _dragged = false
+			if touches.size() == 1: _drag_start = ev.position; _dragged = false; _press_ms = Time.get_ticks_msec()
 			if touches.size() == 2: _pinch_d = touches.values()[0].distance_to(touches.values()[1])
 		else:
 			touches.erase(ev.index)
-			if touches.is_empty() and not _dragged: _tap(ev.position)
+			if touches.is_empty() and not _dragged:
+				if Time.get_ticks_msec() - _press_ms > 450: inter.long_press(ev.position)
+				else: _tap(ev.position)
 	elif ev is InputEventScreenDrag:
 		touches[ev.index] = ev.position
 		if ev.position.distance_to(_drag_start) > 14.0: _dragged = true
@@ -1080,6 +1087,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			else:
 				close_yaw -= ev.relative.x * 0.006
 				close_pitch = clamp(close_pitch + ev.relative.y * 0.004, -0.35, 0.6)
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+		inter.long_press(ev.position)
 	elif ev is InputEventMouseButton and ev.pressed and view == "tactics":
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = max(8.0, cam_dist * 0.9)
 		if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = min(46.0, cam_dist * 1.1)
@@ -1117,6 +1126,8 @@ func _tap(sp: Vector2) -> void:
 		if otis and charges > 0: hud.menu(sp, [[Campaign.m().get("charge_menu", "Otis: plant a charge on the fuel tanks"), func(): order_charge(otis)]])
 		elif charges <= 0: hud.say("OTIS", "I'm out of charges, man.", 2.0, Color(0.55, 1.0, 0.6))
 		return
+	# street furniture, lights, cars: anything with a gold diamond
+	if inter.tap(sp): return
 	# world ray
 	var o := cam.project_ray_origin(sp); var dir := cam.project_ray_normal(sp)
 	var hit := ray(o, o + dir * 200.0)
@@ -1147,12 +1158,12 @@ func _ground(o: Vector3, dir: Vector3):
 
 func _tap_unit(u: Unit, sp: Vector2) -> void:
 	if u.team == "crew":
-		if u.alive() and u.carrying != null and selected.size() == 1 and selected[0] == u:
-			hud.menu(sp, [["Drop him here" + (" (in the dark: hidden)" if is_dark(u.position) else " (in the light: exposed)"), func(): order_drop(u)]])
-			return
-		if u.alive():
-			if selected.size() == 1 and selected[0] == u: focus(u)
-			select([u])
+		# first tap selects; tap a selected crew member (or a downed one, or one who is hiding) for their orders
+		if not u.alive() or u.has_meta("hiding") or (selected.size() == 1 and selected[0] == u):
+			inter.crew_menu(u, sp); return
+		if selected.size() >= 1 and selected.all(func(c): return c != u) and (u.injured or u.hp < 99.0) and inter.medkits > 0:
+			inter.crew_menu(u, sp); return
+		select([u])
 		return
 	var actor: Unit = _closest(selected.filter(func(c): return c.can_act()), u.position)
 	if planning and selected.size() >= 1: actor = selected[0] if selected[0].can_act() else actor
@@ -1175,7 +1186,11 @@ func _tap_unit(u: Unit, sp: Vector2) -> void:
 		items.append(["HANDS UP! (shout)", func(): _cmd(actor, "HANDS UP", u, func(): shout(actor))])
 		if u.state != Unit.S.ALERT: items.append(["Sneak up & knock out", func(): _cmd(actor, "KNOCK OUT", u, func(): order_takedown(actor, u))])
 		items.append(["Open fire", func(): _cmd(actor, "FIRE", u, func(): actor.order_lock = 999.0; actor.face(u.position); shoot(actor, u))])
-	if items.size() > 0: hud.menu(sp, items)
+	items.append_array(inter.enemy_extras(actor, u))
+	var who: String = "HALBERD OFFICER" if u.key == "officer" else ("POLICE" if u.key == "police" else "HALBERD GUARD")
+	var st: String = {Unit.S.IDLE: "on post", Unit.S.PATROL: "patrolling", Unit.S.SUSPICIOUS: "suspicious", Unit.S.SEARCH: "searching", Unit.S.ALERT: "ALERT", Unit.S.ALARM_RUN: "running for the alarm", Unit.S.COMPLY: "hands up", Unit.S.RESTRAINED: "cuffed", Unit.S.DOWN: "down"}.get(u.state, "")
+	if u.get_meta("tied", false): st = "out cold, cuffed"
+	if items.size() > 0: hud.menu(sp, items, who + (" — " + st if st != "" else ""))
 
 # ------------------------------------------------------------------ showdown (plan & execute together)
 var planning := false
@@ -1251,6 +1266,7 @@ func _door_menu(d: Door, sp: Vector2) -> void:
 		items.append(["Flash & clear (%d)" % flashbangs, func(): order_door(d, "flash")])
 		if has_otis: items.append(["Breach & clear (%d)" % charges, func(): order_door(d, "breach")])
 	if d.locked and has_tide: items.append(["Pick the lock", func(): order_door(d, "pick")])
+	if d.locked and inter.keys > 0: items.append(["Unlock with the guard's keys (%d)" % inter.keys, func(): inter.use_keys(d)])
 	if not d.is_open and not d.broken: items.append(["Open quietly", func(): order_door(d, "open")])
 	elif d.is_open and not d.broken: items.append(["Close", func(): order_door(d, "close")])
 	if not many: items.append(["Select the squad for SWAT entries", func(): select(crew.filter(func(c): return c.alive()))])

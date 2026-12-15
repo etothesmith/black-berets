@@ -233,6 +233,7 @@ func lamp(p: Vector3, color: Color, energy: float, rng: float, shadow := false) 
 	var l := OmniLight3D.new(); l.position = p; l.light_color = color; l.light_energy = energy
 	l.omni_range = rng; l.omni_attenuation = 1.2; l.shadow_enabled = shadow
 	add_child(l); lamps.append(Vector3(p.x, 0, p.z))
+	interactables.append({"kind": "lamp", "name": "STREET LAMP", "pos": Vector3(p.x, 0, p.z), "light": l, "icon_h": min(2.4, p.y - 0.4), "pick_h": p.y, "reach": 0.7})
 	if Gfx.high() and p.y > 2.0: Gfx.shadow(l)
 	return l
 
@@ -244,6 +245,7 @@ func prop(path: String, pos: Vector3, rot_y := 0.0, scale := 1.0, block := true,
 	if path.contains("furniture"): _period_tint(n)
 	if path.contains("/cars/") and not path.contains("police") and not path.contains("taxi"): _car_paint(n)
 	if path.contains("/cars60/"): _car60_paint(n)
+	_register_prop(path, n)
 	if block:
 		var aabb := _aabb(n)
 		var fx: float = foot.x if foot.x > 0.0 else aabb.size.x
@@ -254,6 +256,20 @@ func prop(path: String, pos: Vector3, rot_y := 0.0, scale := 1.0, block := true,
 		sh.size = Vector3(fx, aabb.size.y, fz); cs.shape = sh; sb.add_child(cs); add_child(sb)
 		sb.position = c
 	return n
+
+func _register_prop(path: String, n: Node3D) -> void:
+	var kind := ""; var nm := ""
+	if path.contains("/cars"):
+		kind = "police_car" if path.contains("police") else "car"
+		nm = "POLICE CAR" if kind == "police_car" else ("TAXI" if path.contains("taxi") else ("VAN" if path.contains("van") else ("STATION WAGON" if path.contains("wagon") else "PARKED CAR")))
+	elif path.contains("dumpster"): kind = "dumpster"; nm = "DUMPSTER"
+	elif path.contains("Television"): kind = "tv"; nm = "TELEVISION"
+	if kind == "": return
+	var c := _aabb(n).get_center()
+	var it := {"kind": kind, "name": nm, "pos": Vector3(c.x, 0, c.z), "node": n, "icon_h": 1.9, "reach": 1.4}
+	if kind == "dumpster": it["cap"] = 2; it["reach"] = 1.25
+	if kind == "tv": it["icon_h"] = 1.7; it["reach"] = 0.9
+	interactables.append(it)
 
 func _period_tint(n: Node3D) -> void:
 	for m in n.find_children("*", "MeshInstance3D", true, false):
