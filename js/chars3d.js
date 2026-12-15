@@ -7,7 +7,7 @@
    All parts of one bone are merged into one mesh with vertex colours and one shared material,
    so a whole person costs ~11 draw calls. Dogs, boats and trains keep their painted sprites. */
 const C3={on:true,models:new Map(),mat:null,frame:0,lastT:0};
-if(SETTINGS.chars3d==null)SETTINGS.chars3d=true;
+if(SETTINGS.chars3d==null)SETTINGS.chars3d=true;if(SETTINGS.people3d==null)SETTINGS.people3d=false;
 const C3_DEF={
   hawk:{skin:'#5e3d28',hat:'beret',hatC:'#121212',hair:'short',hairC:'#141010',top:'#1c1b1b',shirt:'#101010',pants:'#3a4034',shoes:'#141414',build:1.08,collar:1},
   ghost:{skin:'#7a4c32',hat:'beret',hatC:'#121212',hair:'afro',hairC:'#1a1410',top:'#1e1e1e',shirt:'#262626',pants:'#2f3229',shoes:'#141414',female:1,gear:['rifleBack'],collar:1},
@@ -253,12 +253,12 @@ function c3place(m,u,isCmd,dt,forced){const anim=forced||c3animOf(u,isCmd);const
   m.root.rotation.y=m.yaw;m.lastSeen=C3.frame;c3apply(m,c3target(m,u,anim,dt),dt,snap);
   if(anim==='dead'||anim==='swim'){m.j.shadow.visible=false;}else m.j.shadow.visible=true;}
 const C3_updateActor3=updateActor3;updateActor3=function(u,isCmd){
-  if(!SETTINGS.chars3d||!C3.on)return C3_updateActor3(u,isCmd);
+  if(!SETTINGS.people3d||!C3.on)return C3_updateActor3(u,isCmd);
   const lk=lookKeyOf(u,isCmd);if(!C3_DEF[lk]||u.rail||u.dog||(!isCmd&&u.type==='boat'))return C3_updateActor3(u,isCmd);
   const a=actorRec(u,isCmd);a.g.visible=false;a.sh.visible=false;
   c3place(c3get((isCmd?'c':'g')+(isCmd?u.id:u.idn),lk),u,isCmd,C3.dt||.016);};
 const C3_render=V3.render;V3.render=function(dt){C3.frame++;C3.dt=Math.min(.05,dt||.016);const r=C3_render.apply(V3,arguments);
-  if(SETTINGS.chars3d&&C3.on&&G){
+  if(SETTINGS.people3d&&C3.on&&G){
     if(G.civs)G.civs.forEach((c,i)=>{const m=c3get('v'+i,c.contact?'civ2':(c.look||'civ1'));
       if(c._px3!=null){const dx=c.x-c._px3,dy=c.y-c._py3,d=Math.hypot(dx,dy);if(d<.5)c.odo3=(c.odo3||0)+d;c.mv3=d>1e-4;
         if(c.mv3){const t=Math.atan2(dy,dx);if(c.f3==null)c.f3=t;let e=t-c.f3;e=Math.atan2(Math.sin(e),Math.cos(e));c.f3+=e*Math.min(1,C3.dt*8);}}c._px3=c.x;c._py3=c.y;

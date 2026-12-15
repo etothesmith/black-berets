@@ -32,12 +32,22 @@ const P3_DEF={
   crate(p){const w='#8a6a40',d='#5a4228';p(box(.7,.6,.7),w,M4(0,.3,0));for(const s of[1,-1]){p(box(.72,.06,.06),d,M4(0,.3,s*.34));p(box(.06,.62,.06),d,M4(s*.34,.3,.34));p(box(.06,.62,.06),d,M4(s*.34,.3,-.34));p(box(.72,.06,.72),d,M4(0,s>0?.6:.03,0,0,0,0,1,.5,1));}},
   generator(p,g){p(box(.8,.5,.55),'#556070',M4(0,.35,0));p(box(.85,.1,.6),'#2a2e34',M4(0,.08,0));p(cyl(.03,.03,.4,8),'#333',M4(.25,.7,0));for(let i=0;i<6;i++)p(box(.3,.02,.01),'#2a2e34',M4(-.15,.25+i*.05,.28));
     p(box(.15,.1,.01),'#e8d040',M4(.22,.45,.28));g(sph(.02,6,4),'#ff3030',M4(.3,.52,.28));},
-  car(p,g,k){const C=['#6a2a24','#2a3a5a','#c8b890','#2a4a3a','#e0e0d4','#5a2a4a'][k%6],ch='#c8ccd0';
-    p(box(.86,.3,1.7),C,M4(0,.32,0));p(box(.76,.25,.85),C,M4(0,.6,-.08));p(box(.72,.2,.86),'#1a2430',M4(0,.6,-.08,0,0,0,1.07,1,.98));p(box(.88,.06,.06),ch,M4(0,.22,.86));p(box(.88,.06,.06),ch,M4(0,.22,-.86));
-    for(const x of[.4,-.4])for(const z of[.55,-.55]){p(cyl(.14,.14,.12,14),'#141414',M4(x,.14,z,0,0,PI/2));p(cyl(.07,.07,.13,10),ch,M4(x,.14,z,0,0,PI/2));}
-    for(const x of[.3,-.3]){g(cyl(.05,.05,.02,10),'#fff4c8',M4(x,.36,.86,PI/2,0,0));g(box(.1,.05,.01),'#c02020',M4(x,.36,-.86));}},
+  car(p,g,k){const C=['#6a2a24','#2a3a5a','#c8b890','#2a4a3a','#e0e0d4','#5a2a4a','#8a6a2a','#3a3a3e'][k%8],ch='#d0d4d8',two=k%3===0?'#e8e4d8':C;
+    const ex=(pts,depth,bev)=>{const sh=new THREE.Shape();pts.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));const g2=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:!!bev,bevelSize:bev||0,bevelThickness:bev||0,bevelSegments:2,curveSegments:6});g2.translate(0,0,-depth/2);g2.rotateY(PI/2);return g2;};
+    // body: long 1960s sedan with a low hood and trunk, slight fins
+    p(ex([[-.86,.14],[-.88,.3],[-.84,.37],[-.4,.4],[-.24,.41],[.52,.41],[.84,.43],[.88,.46],[.9,.36],[.88,.14]],.78,.04),C);
+    // cabin glass, then roof and pillars in the body or two-tone colour
+    p(ex([[-.24,.41],[-.07,.64],[.33,.64],[.52,.42]],.74,0),'#18222c');
+    p(ex([[-.09,.645],[.35,.645],[.35,.68],[-.08,.68]],.76,.015),two);
+    // chrome: bumpers, grille, side trim
+    p(box(.86,.07,.06),ch,M4(0,.2,.92));p(box(.86,.07,.06),ch,M4(0,.2,-.95));p(box(.6,.1,.02),'#8a8e94',M4(0,.3,.9));
+    for(const sx of[-1,1])p(box(.012,.02,1.6),ch,M4(sx*.43,.33,0));
+    // wheels with whitewalls and hubcaps, set into dark arches
+    for(const x of[.36,-.36])for(const z of[.55,-.58]){p(box(.08,.2,.38),'#0e0e10',M4(x*1.06,.2,z));p(cyl(.135,.135,.11,16),'#121212',M4(x*1.1,.135,z,0,0,PI/2));
+      p(cyl(.095,.095,.115,14),'#e8e6e0',M4(x*1.1,.135,z,0,0,PI/2));p(cyl(.06,.06,.12,10),ch,M4(x*1.1,.135,z,0,0,PI/2));}
+    for(const x of[.27,-.27]){g(cyl(.055,.055,.02,12),'#fff4c8',M4(x,.34,.925,PI/2,0,0));g(box(.09,.06,.015),'#d02020',M4(x*1.15,.38,-.94));}},
 };
-function p3geo(key,k){const id=key+(key==='car'?k%6:'');if(P3.geo[id])return P3.geo[id];const L=[],Gl=[];
+function p3geo(key,k){const id=key+(key==='car'?k%8:'');if(P3.geo[id])return P3.geo[id];const L=[],Gl=[];
   P3_DEF[key]((geo,c,m)=>c3part(L,geo,c,m),(geo,c,m)=>c3part(Gl,geo,c,m),k);return P3.geo[id]={lit:c3merge(L),glow:Gl.length?c3merge(Gl):null};}
 const P3_addBill=addBill;addBill=function(key,x,y,opts={}){
   if(!SETTINGS.chars3d||!P3_DEF[key])return P3_addBill(key,x,y,opts);p3mats();
