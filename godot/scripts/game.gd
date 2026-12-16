@@ -5,6 +5,10 @@ const CREW := [["hawk", "Deacon"], ["ghost", "Sol"], ["sparks", "Otis"], ["drift
 
 var level: Level
 var inter: Interact
+var world: WorldLife
+var _last_tap_ms := -10000
+var _last_tap_pos := Vector2(-999, -999)
+var _plan_last: Array = []
 var hud: Hud
 var units: Array = []
 var crew: Array = []
@@ -238,6 +242,7 @@ func _ready() -> void:
 	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	inter = Interact.new(self); add_child(inter)
+	world = WorldLife.new(self); add_child(world)
 	# crew
 	var roster: Array = Campaign.m().get("crew", CREW)
 	for i in roster.size():
@@ -296,6 +301,7 @@ func _ready() -> void:
 			if v.size() > 4: cam_pitch = deg_to_rad(float(v[4]))
 		if a == "close": set_view("close")
 		if a == "tinteract": add_child(load("res://scripts/test_interact.gd").new())
+		if a == "tworld": add_child(load("res://scripts/test_world.gd").new())
 		if a.begins_with("tide="):
 			var tv := a.substr(5).split(",")
 			for c in crew:
@@ -372,6 +378,8 @@ func _spawn(t: String, k: String, p: Vector3, y: float) -> Unit:
 	return u
 
 func start() -> void:
+	Gfx.smooth.call_deferred(self)
+	get_tree().create_timer(2.0).timeout.connect(func(): Gfx.smooth(self))
 	if started: return
 	paused = false; started = true
 	hud.hide_briefing()
@@ -465,7 +473,8 @@ func order_move(p: Vector3, running := false) -> void:
 		u.order_lock = 999.0 if view == "tactics" else 6.0
 		u.state = Unit.S.MOVE
 		u.move_to(level.nearest_walkable(p + off), running)
-	hud.ping(p, Color(0.4, 1, 0.5))
+		if running: u.crouched = false
+	hud.ping(p, Color(1.0, 0.6, 0.2) if running else Color(0.4, 1, 0.5))
 
 ## SWAT-style shout. Every active contractor the speaker can see within 10 m hears it.
 func shout(from: Unit) -> void:
@@ -945,6 +954,8 @@ func _process(dt: float) -> void:
 	if paused or ended or planning: return
 	time += dt
 	inter.tick(dt)
+	world.tick(dt)
+	if Engine.get_process_frames() > 120: Gfx.adapt(get_viewport(), dt)
 	squad_shout_t -= dt
 	heat = max(0.0, heat - dt * 0.6)
 	if reinf_t > 0.0:
@@ -1140,15 +1151,21 @@ func _tap(sp: Vector2) -> void:
 			if Vector2(d.position.x - gp.x, d.position.z - gp.z).length() < 0.9 and not d.broken:
 				_door_menu(d, sp); return
 		if selected.is_empty(): return
+		# double tap on the ground = run there (the first tap already set off at a walk)
+		var now_ms := Time.get_ticks_msec()
+		var dbl := now_ms - _last_tap_ms < 380 and sp.distance_to(_last_tap_pos) < 70.0
+		_last_tap_ms = -10000 if dbl else now_ms; _last_tap_pos = sp
 		if planning:
 			var list := selected.filter(func(c): return c.can_act())
+			if dbl and _plan_last.size() > 0: list = _plan_last.filter(func(c): return is_instance_valid(c) and c.can_act())
+			_plan_last = list.duplicate()
 			for i in list.size():
 				var c: Unit = list[i]
 				var off := Vector3.ZERO if list.size() == 1 else Vector3(cos(TAU * i / list.size()), 0, sin(TAU * i / list.size())) * 0.9
 				var dest: Vector3 = level.nearest_walkable(gp + off)
-				_cmd(c, "MOVE", dest, func(): c.order_lock = 999.0; c.state = Unit.S.MOVE; c.move_to(dest, hud.run_toggle))
+				_cmd(c, "RUN" if (hud.run_toggle or dbl) else "MOVE", dest, func(): c.order_lock = 999.0; c.state = Unit.S.MOVE; c.move_to(dest, hud.run_toggle or dbl))
 			return
-		order_move(gp, false)
+		order_move(gp, dbl)
 
 func _ground(o: Vector3, dir: Vector3):
 	if abs(dir.y) < 0.001: return null

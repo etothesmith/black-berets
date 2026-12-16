@@ -75,6 +75,7 @@ var cone: MeshInstance3D
 var cone_mesh: ImmediateMesh
 var cone_mat: StandardMaterial3D
 var _cone_t := 0.0
+static var _stripe_mat: StandardMaterial3D
 var marker: Label3D
 
 const EYE := 1.6
@@ -178,7 +179,22 @@ func _make_cone() -> void:
 	cone_mat = StandardMaterial3D.new(); cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cone_mat.vertex_color_use_as_albedo = true
 	cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED; cone_mat.no_depth_test = false
-	cone.material_override = cone_mat; cone.top_level = true
+	# Shadow Tactics-style reading: solid near zone (seen even crouched), striped far zone (crouch and you're safe).
+	# The stripes are a world-space texture, so they stay put on the ground while the cone sweeps.
+	if _stripe_mat == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var on: bool = ((x + y) % 16) < 7
+				img.set_pixel(x, y, Color(1, 1, 1, 1.0 if on else 0.1))
+		img.generate_mipmaps()
+		_stripe_mat = StandardMaterial3D.new(); _stripe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_stripe_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _stripe_mat.vertex_color_use_as_albedo = true
+		_stripe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_stripe_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_stripe_mat.texture_repeat = true
+		_stripe_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	cone.top_level = true
 	add_child(cone)
 
 # ------------------------------------------------------------------ state helpers
@@ -632,7 +648,7 @@ func _update_cone(dt: float) -> void:
 	var rng := 13.0
 	var n := 14; var half := deg_to_rad(55.0)
 	cone_mesh.clear_surfaces()
-	cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var near: Array = []; var far: Array = []      # [pos, color] triples
 	var prev := Vector3.ZERO
 	var prev_n := Vector3.ZERO
 	for i in range(n + 1):
@@ -644,20 +660,20 @@ func _update_cone(dt: float) -> void:
 		var p := o + dir * r
 		var pn = o + dir * min(r, rng * 0.62)
 		if i > 0:
-			# near band: solid (crouching won't hide you here)
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.7)); cone_mesh.surface_add_vertex(o)
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.1)); cone_mesh.surface_add_vertex(prev_n)
-			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 1.1)); cone_mesh.surface_add_vertex(pn)
-			# far band: faint (crouch here and he won't see you)
+			near.append_array([[o, col.a * 1.7], [prev_n, col.a * 1.1], [pn, col.a * 1.1]])
 			if r > rng * 0.62 + 0.05 or prev.distance_to(o) > rng * 0.62 + 0.05:
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(prev_n)
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(prev)
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(pn)
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.45)); cone_mesh.surface_add_vertex(pn)
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(prev)
-				cone_mesh.surface_set_color(Color(col.r, col.g, col.b, col.a * 0.12)); cone_mesh.surface_add_vertex(p)
+				far.append_array([[prev_n, col.a * 2.2], [prev, col.a * 1.0], [pn, col.a * 2.2], [pn, col.a * 2.2], [prev, col.a * 1.0], [p, col.a * 1.0]])
 		prev = p; prev_n = pn
+	cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, cone_mat)
+	for v in near:
+		cone_mesh.surface_set_color(Color(col.r, col.g, col.b, v[1])); cone_mesh.surface_add_vertex(v[0])
 	cone_mesh.surface_end()
+	if far.size() > 0:
+		cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _stripe_mat)
+		for v in far:
+			cone_mesh.surface_set_uv(Vector2(v[0].x, v[0].z) * 0.55)
+			cone_mesh.surface_set_color(Color(col.r, col.g, col.b, v[1])); cone_mesh.surface_add_vertex(v[0])
+		cone_mesh.surface_end()
 
 
 # ------------------------------------------------------------------ bodies: carry, drop, hide
