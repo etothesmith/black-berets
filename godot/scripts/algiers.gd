@@ -123,12 +123,33 @@ func _casbah() -> void:
 
 func _palm(p: Vector3) -> void:
 	lv.dress.palm(p, randf_range(8.0, 12.0))
-	# bougainvillea at its foot
-	for k in 9:
-		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); var rr := randf_range(0.22, 0.42); sm.radius = rr; sm.height = rr * 1.6
-		sm.radial_segments = 10; sm.rings = 5; mi.mesh = sm
-		mi.material_override = M.pink if k % 3 != 0 else M.green
-		mi.position = p + Vector3(randf_range(-1.0, 1.0), randf_range(0.25, 1.1), randf_range(-1.0, 1.0)); lv.add_child(mi)
+	_bougainvillea(p)
+
+## A leafy bougainvillea: mottled green mounds studded with clusters of magenta bracts (one multimesh).
+static var _leaf_mat: StandardMaterial3D
+func _bougainvillea(p: Vector3) -> void:
+	if _leaf_mat == null:
+		var nt := NoiseTexture2D.new(); var fn := FastNoiseLite.new(); fn.frequency = 0.08; nt.noise = fn; nt.width = 128; nt.height = 128; nt.seamless = true
+		var gr := Gradient.new(); gr.set_color(0, Color(0.05, 0.16, 0.07)); gr.set_color(1, Color(0.2, 0.42, 0.16)); nt.color_ramp = gr
+		_leaf_mat = StandardMaterial3D.new(); _leaf_mat.albedo_texture = nt; _leaf_mat.roughness = 0.9; _leaf_mat.uv1_scale = Vector3(3, 3, 3)
+	var mounds: Array = []
+	for k in 5:
+		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); var rr := randf_range(0.32, 0.5); sm.radius = rr; sm.height = rr * 1.5
+		sm.radial_segments = 14; sm.rings = 7; mi.mesh = sm; mi.material_override = _leaf_mat
+		var c := p + Vector3(randf_range(-0.8, 0.8), rr * 0.7 + randf_range(0.0, 0.5), randf_range(-0.8, 0.8))
+		mi.position = c; mi.rotation.y = randf() * TAU; lv.add_child(mi); mounds.append([c, rr])
+	var bm := SphereMesh.new(); bm.radius = 0.07; bm.height = 0.11; bm.radial_segments = 6; bm.rings = 3
+	var fmat := StandardMaterial3D.new(); fmat.vertex_color_use_as_albedo = true; fmat.roughness = 0.7
+	bm.material = fmat
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = bm; mm.instance_count = 90
+	for i in mm.instance_count:
+		var md: Array = mounds[i % mounds.size()]
+		var d := Vector3(randf_range(-1, 1), randf_range(-0.1, 1.0), randf_range(-1, 1)).normalized()
+		var pos: Vector3 = md[0] + Vector3(d.x, d.y * 0.75, d.z) * md[1] * 1.02
+		var sc := randf_range(0.7, 1.4)
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(sc, sc * 0.8, sc)), pos))
+		mm.set_instance_color(i, [Color(0.78, 0.08, 0.42), Color(0.9, 0.18, 0.55), Color(0.62, 0.05, 0.32), Color(0.95, 0.4, 0.7)][randi() % 4])
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; lv.add_child(mmi)
 
 ## Thick whitewashed walls, crenellated, with the main gate west, a water gate south, a postern east of it.
 func _fort_walls() -> void:

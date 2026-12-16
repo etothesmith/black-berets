@@ -103,6 +103,76 @@ def car_front_rear(L, W, zb, dual=True):
             cyl((sx * x * W / 2, L / 2 - 0.015, zb + 0.24), 0.1, 0.03, M["chrome"], "y", 16)
         rbox((sx * W * 0.42, -L / 2 - 0.0, zb + 0.32), (0.22, 0.05, 0.12), M["tail"], 0.02, 2)
 
+def slab(c, size, m, rot=(0, 0, 0), bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=c, rotation=rot)
+    o = bpy.context.active_object; o.scale = size
+    bpy.ops.object.transform_apply(scale=True, rotation=False)
+    if bevel > 0:
+        bv = o.modifiers.new("bev", "BEVEL"); bv.width = bevel; bv.segments = 2
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="bev")
+    for p in o.data.polygons: p.use_smooth = True
+    o.data.materials.append(m); parts.append(o)
+    return o
+
+def cabin(yc, Lc, Wc, h, zc, taper, shift, pm, splits=2):
+    """Painted roof shell with real pillars, and glass set into it: raked windshield and back light,
+    side windows split by the pillars, chrome drip rails along the roof."""
+    rbox((0, yc, zc), (Wc, Lc, h), pm, 0.08, 4, taper=taper, shift=shift)
+    bw = Wc / 2; tw = bw * taper[0]
+    z0 = zc - h / 2; z1 = zc + h / 2
+    yf = yc + Lc / 2; yft = yc + Lc / 2 * taper[1] + shift
+    yr = yc - Lc / 2; yrt = yc - Lc / 2 * taper[1] + shift
+    glass = M["glass"]
+    # windshield (top leans back)
+    th = math.atan2(yf - yft, h); ln = math.hypot(yf - yft, h)
+    slab((0, (yf + yft) / 2 + 0.012 * math.cos(th), zc + 0.012 * math.sin(th)), (bw + tw - 0.12, 0.012, ln * 0.84), glass, (th, 0, 0))
+    slab((0, (yf + yft) / 2 + 0.006 * math.cos(th), zc + 0.006 * math.sin(th)), (bw + tw - 0.06, 0.008, ln * 0.92), M["chrome"], (th, 0, 0))
+    # back light
+    tr_ = math.atan2(yrt - yr, h); lr = math.hypot(yrt - yr, h)
+    slab((0, (yr + yrt) / 2 - 0.012 * math.cos(tr_), zc + 0.012 * math.sin(tr_)), (bw + tw - 0.16, 0.012, lr * 0.8), glass, (-tr_, 0, 0))
+    # side windows, split by the B (and C) pillars
+    ph = math.atan2(bw - tw, h)
+    y_a = (yf + yft) / 2 - 0.12; y_b = (yr + yrt) / 2 + 0.12
+    span = y_a - y_b; gap = 0.13
+    wl = (span - gap * (splits - 1)) / splits
+    for sx in (-1, 1):
+        for k in range(splits):
+            y1 = y_a - k * (wl + gap); ym = y1 - wl / 2
+            x = sx * ((bw + tw) / 2 + 0.012)
+            slab((x, ym, zc + 0.02), (0.012, wl, h * 0.7), glass, (0, -sx * ph, 0))
+        # chrome drip rail along the roof edge
+        strut((sx * tw * 0.98, yft - 0.05, z1 - 0.01), (sx * tw * 0.98, yrt + 0.05, z1 - 0.01), 0.012, M["chrome"])
+        # chrome sill under the windows
+        strut((sx * (bw + 0.004), yf - 0.1, z0 + 0.03), (sx * (bw + 0.004), yr + 0.1, z0 + 0.03), 0.011, M["chrome"])
+    if pm is M["white"]:   # police: white roof slab
+        rbox((0, (yft + yrt) / 2, z1 + 0.005), (tw * 1.9, (yft - yrt) * 0.95, 0.03), M["white"], 0.01, 1)
+
+def body_detail(L, W, wb, ztop, kind):
+    """Hood and trunk lines, door seams and handles, mirrors, wipers, hood ornament, plates."""
+    dark = M["dark"]; ch = M["chrome"]
+    # hood crease and trunk lid line
+    strut((0, L / 2 - 0.1, ztop + 0.01), (0, 0.75, ztop + 0.01), 0.008, ch)
+    slab((0, L / 2 - 0.05, ztop - 0.005), (W * 0.9, 0.012, 0.012), dark)
+    slab((0, -L / 2 + 1.05, ztop - 0.002), (W * 0.9, 0.012, 0.012), dark)
+    # hood ornament
+    slab((0, L / 2 - 0.12, ztop + 0.04), (0.03, 0.12, 0.05), ch, (0.3, 0, 0))
+    for sx in (-1, 1):
+        x = sx * (W / 2 + 0.004)
+        # door seams (front door, rear door) and handles
+        for y in (0.95, 0.0, -1.0):
+            slab((x, y, 0.69), (0.012, 0.012, 0.52), dark)
+        for y in (0.12, -0.9):
+            slab((x + sx * 0.006, y, 0.86), (0.02, 0.14, 0.025), ch, bevel=0.006)
+        # side mirror on a stalk
+        strut((sx * (W / 2 - 0.02), 0.95, 0.98), (sx * (W / 2 + 0.1), 0.95, 1.05), 0.012, ch)
+        cyl((sx * (W / 2 + 0.11), 0.95, 1.06), 0.05, 0.03, ch, "y", 14)
+        # wiper on the cowl
+        strut((sx * 0.08, 0.98, 0.99), (sx * 0.62, 0.88, 1.02), 0.01, dark)
+    # licence plates
+    plate = M["white"]
+    slab((0, L / 2 + 0.12, 0.3), (0.44, 0.015, 0.13), plate)
+    slab((0, -L / 2 - 0.12, 0.3), (0.44, 0.015, 0.13), plate)
+
 if kind in ("sedan", "police", "taxi", "wagon"):
     L, W, wb, tr = 5.3, 2.0, 3.0, 0.86
     arches = [((0, wb / 2, 0.36), 0.43), ((0, -wb / 2, 0.36), 0.43)]
@@ -111,18 +181,12 @@ if kind in ("sedan", "police", "taxi", "wagon"):
     for sx in (-1, 1):   # rear fins + side chrome
         rbox((sx * (W / 2 - 0.08), -L / 2 + 0.55, 0.98), (0.14, 1.0, 0.12), M["paint"], 0.05, 3, taper=(0.6, 0.8), shift=-0.1)
         rbox((sx * (W / 2 + 0.003), 0.0, 0.78), (0.012, L * 0.86, 0.035), M["chrome"], 0, 1)
+    pm = M["paint"] if kind != "police" else M["white"]
     if kind == "wagon":
-        rbox((0, -0.75, 1.2), (W * 0.88, 3.4, 0.48), M["glass"], 0.06, 3, taper=(0.9, 0.93), shift=-0.05)
-        rbox((0, -0.85, 1.45), (W * 0.8, 3.1, 0.06), M["paint"], 0.03, 2)
+        cabin(-0.75, 3.4, W * 0.88, 0.48, 1.2, (0.9, 0.93), -0.05, pm, splits=3)
     else:
-        rbox((0, -0.3, 1.2), (W * 0.86, 2.45, 0.48), M["glass"], 0.08, 3, taper=(0.86, 0.72), shift=-0.12)
-        rbox((0, -0.42, 1.445), (W * 0.74, 1.62, 0.06), M["paint"] if kind != "police" else M["white"], 0.03, 2)
-        pm = M["paint"] if kind != "police" else M["white"]
-        for sx in (-1, 1):  # A- and C-pillars along the glass slopes
-            strut((sx * 0.8, 0.9, 0.97), (sx * 0.69, 0.47, 1.43), 0.04, pm)
-            strut((sx * 0.8, -1.5, 0.97), (sx * 0.69, -1.31, 1.43), 0.05, pm)
-        for sx in (-1, 1):  # B-pillars
-            rbox((sx * W * 0.4, -0.35, 1.2), (0.05, 0.12, 0.46), M["paint"] if kind != "police" else M["white"], 0.01, 1, taper=(0.9, 1.0))
+        cabin(-0.3, 2.45, W * 0.86, 0.48, 1.2, (0.86, 0.72), -0.12, pm, splits=2)
+    body_detail(L, W, wb, 0.96, kind)
     wheels(wb, tr)
     car_front_rear(L, W, 0.42)
     if kind == "police":
@@ -143,6 +207,19 @@ elif kind == "van":
         rbox((sx * (W / 2 + 0.003), 1.3, 1.45), (0.03, 0.9, 0.5), M["glass"], 0.03, 2)
         rbox((sx * (W / 2 + 0.003), -0.3, 0.75), (0.012, L * 0.8, 0.04), M["chrome"], 0, 1)
     rbox((0, 0, 1.3), (W + 0.01, L * 0.6, 0.35), M["white"], 0, 1)   # two-tone band
+    # side windows in the upper band, windshield frame, sliding-door seam and handles, mirrors, plates
+    for sx in (-1, 1):
+        for y in (0.35, -0.55, -1.45):
+            slab((sx * (W / 2 + 0.012), y, 1.5), (0.012, 0.7, 0.36), M["glass"], bevel=0.02)
+            slab((sx * (W / 2 + 0.008), y, 1.5), (0.008, 0.76, 0.42), M["chrome"])
+        for y in (0.9, -0.2, -2.0):
+            slab((sx * (W / 2 + 0.006), y, 0.95), (0.012, 0.012, 1.1), M["dark"])
+        slab((sx * (W / 2 + 0.012), 0.75, 1.0), (0.02, 0.14, 0.025), M["chrome"], bevel=0.006)
+        strut((sx * (W / 2 - 0.02), L / 2 - 0.35, 1.5), (sx * (W / 2 + 0.12), L / 2 - 0.3, 1.55), 0.012, M["chrome"])
+        cyl((sx * (W / 2 + 0.13), L / 2 - 0.3, 1.56), 0.06, 0.03, M["chrome"], "y", 14)
+    slab((0, L / 2 - 0.2, 1.45), (W * 0.94, 0.06, 0.62), M["chrome"])
+    slab((0, L / 2 + 0.12, 0.3), (0.44, 0.015, 0.13), M["white"])
+    slab((0, -L / 2 - 0.12, 0.3), (0.44, 0.015, 0.13), M["white"])
     for y in (wb / 2 - 0.2, -wb / 2 - 0.2):
         for sx in (-1, 1):
             cyl((sx * tr, y, 0.35), 0.35, 0.24, M["tyre"], verts=28)

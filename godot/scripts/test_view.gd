@@ -8,6 +8,16 @@ func _ready() -> void:
 	var tag: String = "x"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("tag="): tag = a.substr(4)
+	if OS.get_cmdline_user_args().has("cars"):
+		g.set_process(false)
+		var n := 0
+		for it in g.inter.items:
+			if not (it.kind in ["car", "police_car"]) or n >= 3: continue
+			var c: Vector3 = it.pos
+			g.cam.position = c + Vector3(3.2, 1.6, 3.4); g.cam.look_at(c + Vector3(0, 0.6, 0), Vector3.UP)
+			await get_tree().create_timer(0.5).timeout
+			await _shot("/tmp/tv_car_%d.png" % n); n += 1
+		get_tree().quit(); return
 	if OS.get_cmdline_user_args().has("lineup"):
 		g.set_process(false)
 		var row: Array = g.crew.duplicate()

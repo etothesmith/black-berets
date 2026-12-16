@@ -307,8 +307,20 @@ func rain(holes: Array = [], snow := false) -> void:
 		_rain.initial_velocity_min = 1.6; _rain.initial_velocity_max = 2.6
 		_rain.gravity = Vector3(0.3, 0, 0); _rain.particle_flag_align_y = false
 		_rain.emission_box_extents = Vector3(17, 4, 17)
-	var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012) if not snow else Vector3(0.045, 0.045, 0.045)
-	bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.14 if Gfx.high() else 0.32) if not snow else Color(0.95, 0.97, 1.0, 0.8)); _rain.mesh = bm
+	if snow:
+		# soft round flakes that always face the camera, in a spread of sizes
+		var qm := QuadMesh.new(); qm.size = Vector2(0.075, 0.075)
+		var tex := GradientTexture2D.new(); var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(0.45, Color(1, 1, 1, 0.75)); tex.gradient = g
+		tex.fill = GradientTexture2D.FILL_RADIAL; tex.fill_from = Vector2(0.5, 0.5); tex.fill_to = Vector2(0.5, 0.0); tex.width = 32; tex.height = 32
+		var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.albedo_texture = tex
+		fm.albedo_color = Color(0.95, 0.97, 1.0, 0.9); fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; fm.vertex_color_use_as_albedo = true
+		qm.material = fm; _rain.mesh = qm
+		_rain.scale_amount_min = 0.45; _rain.scale_amount_max = 1.35
+	else:
+		var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.5, 0.012)
+		bm.material = _rain_mat(Color(0.72, 0.8, 0.95, 0.14 if Gfx.high() else 0.32)); _rain.mesh = bm
 	_snow = snow
 	lv.add_child(_rain)
 	if _snow:
@@ -361,6 +373,8 @@ func weather_tick() -> void:
 	var yaw := atan2(f.x, f.z)
 	for s in _streaks:
 		var mi: MeshInstance3D = s[0]; var p: Vector3 = s[1]
+		# a flat reflection only reads from above; at eye level it would stand up as a white bar
+		mi.visible = not close
 		var dir := Vector3(sin(yaw), 0, cos(yaw))
 		mi.global_position = p - dir * 2.4    # the reflection runs toward the viewer
 		mi.rotation = Vector3(0, yaw, 0)

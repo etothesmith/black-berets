@@ -462,6 +462,7 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 				segs["lowerarm" + sd] = [bpos.call("lowerarm" + sd), bpos.call("hand" + sd), 0.0 if fit == "tight" else 0.047]
 		var head_top := 0.0
 		for v in V.size(): head_top = max(head_top, PV[v].y)
+		var hip_joint_y: float = (g0[sk.find_bone("thigh_l")] as Transform3D).origin.y
 		for v in V.size():
 			var best := 0; var bw := -1.0
 			for j in nb:
@@ -476,6 +477,8 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 			if bnm == "": bnm = sk.get_bone_name(skin.get_bind_bone(best))
 			if segs.has(bnm): loose[v] = _loosen(V[v], segs[bnm])
 			if bnm.contains("thigh") or bnm.contains("calf"): is_leg[v] = 1
+			# the seat of the trousers rides the pelvis bone: below the hip joints it is trousers, not jacket
+			elif bnm == "pelvis" and V[v].y < hip_joint_y + 0.05: is_leg[v] = 1
 			elif bnm == "Head": is_leg[v] = 2
 			elif bnm.begins_with("foot") or bnm.begins_with("ball"): is_leg[v] = 3
 			var bi2 := clampi(int(PV[v].y / top_y * bins), 0, bins - 1)
