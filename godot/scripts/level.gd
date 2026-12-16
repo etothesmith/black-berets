@@ -405,6 +405,7 @@ func _street() -> void:
 			var zz: float = z
 			box(Vector3(x, 2.4, zz), Vector3(0.14, 4.8, 0.14), pole, true, true)
 			box(Vector3(x, 4.8, zz + (0.6 if zz < 5 else -0.6)), Vector3(0.5, 0.18, 0.9), bulb, false, false)
+			box(Vector3(x, 4.78, zz + (0.12 if zz < 5 else -0.12)), Vector3(0.1, 0.1, 0.32), pole, false, false)
 			lamp(Vector3(x, 4.5, zz + (1.0 if zz < 5 else -1.0)), Color(1.0, 0.72, 0.42), 2.2, 11.0)
 	# alley lamp (one bulb over the back door, a pool of light the crew must cross)
 	lamp(Vector3(42, 3.2, 30.6), Color(1.0, 0.85, 0.6), 1.4, 6.0)

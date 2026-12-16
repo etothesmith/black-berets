@@ -18,6 +18,11 @@ var close_buttons: Control
 var stick: Control
 var stick_knob: Control
 var stick_vec := Vector2.ZERO
+var run_lock := false
+var _stick_ms := -10000
+var _stick_fr := -100
+var menu_btn: Button
+var _op: PanelContainer
 var stick_touch := -1
 var stick_center := Vector2.ZERO
 var run_toggle := false
@@ -51,7 +56,7 @@ func build() -> void:
 	if "nohud" in OS.get_cmdline_user_args(): visible = false
 	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	# objectives (top-left)
-	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", _style(INK)); op.position = Vector2(14, 12); root.add_child(op)
+	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", _style(INK)); op.position = Vector2(14, 12); root.add_child(op); _op = op
 	obj_label = RichTextLabel.new(); obj_label.bbcode_enabled = true; obj_label.fit_content = true; obj_label.custom_minimum_size = Vector2(470, 10)
 	obj_label.add_theme_font_size_override("normal_font_size", 20); obj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	op.add_child(obj_label); op.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,7 +76,7 @@ func build() -> void:
 	tac_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); tac_buttons.offset_left = -190; tac_buttons.offset_top = -528; tac_buttons.offset_right = -14; tac_buttons.offset_bottom = -14
 	root.add_child(tac_buttons)
 	var mb := _btn("MENU", func(): toggle_pause(), 110, 58, Color(0.08, 0.08, 0.1, 0.85))
-	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(770 if Campaign.m().get("crew", []).size() >= 5 else 640, -82); root.add_child(mb)
+	mb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mb.position = Vector2(770 if Campaign.m().get("crew", []).size() >= 5 else 640, -82); root.add_child(mb); menu_btn = mb
 	plan_btn = _btn("PLAN", func(): game.toggle_plan(), 170, 64, Color(0.12, 0.2, 0.4, 0.92))
 	tac_buttons.add_child(plan_btn)
 	ability_btn = _btn("ABILITY", func(): game.use_ability(), 170, 64, Color(0.35, 0.25, 0.05, 0.92))
@@ -218,7 +223,7 @@ func tick(_dt: float) -> void:
 	if game.alarm_raised:
 		alarm_bar.color.a = 0.5 + 0.4 * sin(Time.get_ticks_msec() * 0.008)
 	if game.view == "close":
-		var run := stick_vec.length() > 0.85
+		var run := run_lock or stick_vec.length() > 0.85
 		game.close_move(stick_vec, run)
 	# refresh hp occasionally
 	if Engine.get_process_frames() % 20 == 0: refresh_squad()
@@ -227,11 +232,31 @@ func _stick_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		if ev.pressed and stick_touch == -1:
 			stick_touch = ev.index; _stick_set(ev.position)
+			# double-tap the stick to lock running on (and again to walk)
+			var now := Time.get_ticks_msec()
+			var fr := Engine.get_process_frames()
+			if now - _stick_ms < 500 or fr - _stick_fr <= 6:
+				run_lock = not run_lock; _stick_ms = -10000; _stick_fr = -100
+				say("", "Running" if run_lock else "Walking", 1.0)
+				stick_knob.add_theme_stylebox_override("panel", _style(Color(1.0, 0.45, 0.15, 0.8) if run_lock else Color(GOLD, 0.6), Color(1, 1, 1, 0.6), 45))
+			else: _stick_ms = now; _stick_fr = fr
 		elif not ev.pressed and ev.index == stick_touch:
 			stick_touch = -1; stick_vec = Vector2.ZERO; stick_knob.position = stick_center - Vector2(45, 45)
 	elif ev is InputEventScreenDrag and ev.index == stick_touch:
 		_stick_set(ev.position)
 	stick.accept_event()
+
+## Portrait phones: comms drop below the objectives, MENU moves above the squad bar.
+func layout(portrait: bool) -> void:
+	if comms == null: return
+	if portrait:
+		comms.set_anchors_preset(Control.PRESET_TOP_WIDE); comms.offset_left = 14; comms.offset_right = -14; comms.offset_top = 150; comms.custom_minimum_size = Vector2(0, 0)
+		if menu_btn: menu_btn.position = Vector2(14, -232)
+		if _op: _op.scale = Vector2(0.95, 0.95)
+	else:
+		comms.set_anchors_preset(Control.PRESET_TOP_RIGHT); comms.offset_left = -760; comms.offset_right = -20; comms.offset_top = 14; comms.custom_minimum_size = Vector2(620, 0)
+		if menu_btn: menu_btn.position = Vector2(770 if Campaign.m().get("crew", []).size() >= 5 else 640, -82)
+		if _op: _op.scale = Vector2.ONE
 
 func _stick_set(p: Vector2) -> void:
 	var d := (p - stick_center).limit_length(110.0)

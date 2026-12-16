@@ -121,6 +121,14 @@ void fragment() {
 	}
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.25;
+	// anyone right up against the lens dissolves (ordered dither, no sorting problems)
+	float camd = length(VERTEX);
+	if (camd < 1.3) {
+		ivec2 q = ivec2(FRAGCOORD.xy) % 4;
+		int idx = q.x + q.y * 4;
+		float th = float((idx * 11) % 16) / 16.0 + 0.03;
+		if (smoothstep(0.45, 1.3, camd) < th) discard;
+	}
 	// readability rim (Mimimi rule: characters pop against the night)
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = rim_color * f * rim_amount;
@@ -176,6 +184,7 @@ static func make(key: String) -> Node3D:
 
 static func _hmat(c: Color, rough := 0.85) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 0.45; m.distance_fade_max_distance = 1.3
 	m.rim_enabled = true; m.rim = 0.25
 	return m
 
@@ -496,6 +505,8 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 		for t in range(0, n_idx, 3):
 			var a := PV[I[t]]; var b := PV[I[t + 1]]; var c := PV[I[t + 2]]
 			var fn := (b - a).cross(c - a).normalized()
+			# winding-independent facing: agree with the surface's own normals (Godot winds clockwise)
+			if fn.dot(N[I[t]] + N[I[t + 1]] + N[I[t + 2]]) < 0.0: fn = -fn
 			var view := 0
 			if abs(fn.x) > abs(fn.z) * 0.75: view = 1
 			elif fn.z < 0.0: view = 2
@@ -521,6 +532,9 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 				var vv := py / PH
 				if px < 2.0 or px > PW - 2.0: u = -1.0
 				if is_arm[vi] == 2: u = -2.0
+				# above the drawing's neckline the art is the face (front, profile or back of the head):
+				# never paint that onto the neck — bare skin there, the sculpted head carries the face
+				if is_arm[vi] == 0 and is_leg[vi] == 0 and py < float(pan["neck"]) + 2.0: u = -2.0
 				oU[t + q] = Vector2(u, vv)
 				var head := is_arm[vi] == 0 and is_leg[vi] == 2
 				if is_leg[vi] == 3:

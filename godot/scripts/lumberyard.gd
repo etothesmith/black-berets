@@ -68,6 +68,7 @@ func _street() -> void:
 		var n := lv.dress._node(Vector3(x, 0, 9.8))
 		lv.dress._cyl(n, Vector3(0, 2.5, 0), 0.07, 5.0, M.post)
 		lv.dress._box(n, Vector3(0, 5.0, -0.5), Vector3(0.35, 0.16, 0.7), lv.mats.trim)
+		lv.dress._box(n, Vector3(0, 4.98, -0.12), Vector3(0.09, 0.09, 0.3), M.post)
 		lv.dress._box(n, Vector3(0, 4.9, -0.6), Vector3(0.28, 0.04, 0.5), lv.dress._emis(Color(1, 0.8, 0.5), Color(1, 0.72, 0.4), 3.0))
 		lv.lamp(Vector3(x, 4.7, 8.8), Color(1.0, 0.72, 0.42), 1.6, 10.0)
 	lv.dress.hydrant(Vector3(12, 0, 9.4)); lv.dress.mailbox(Vector3(30, 0, 9.4)); lv.dress.trash_can(Vector3(46, 0, 9.6))

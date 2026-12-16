@@ -9,6 +9,11 @@ var world: WorldLife
 var _last_tap_ms := -10000
 var _last_tap_pos := Vector2(-999, -999)
 var _plan_last: Array = []
+var _any_tap_ms := -10000
+var _any_tap_pos := Vector2(-999, -999)
+var _run_ms := -10000
+var portrait := false
+var _cam_reach := 1.0
 var hud: Hud
 var units: Array = []
 var crew: Array = []
@@ -38,6 +43,9 @@ var touches := {}
 var _drag_start := Vector2.ZERO
 var _dragged := false
 var _press_ms := 0
+var _lp_fired := false
+var _tap_press_ms := 0
+var _last_tap_frame := -100
 var _pinch_d := 0.0
 
 # mission
@@ -242,6 +250,8 @@ func _ready() -> void:
 	fill.shadow_enabled = false; fill.light_specular = 0.2; fill.position = Vector3(0.4, -0.3, -0.5); cam.add_child(fill)
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	inter = Interact.new(self); add_child(inter)
+	get_viewport().size_changed.connect(_apply_orientation)
+	_apply_orientation.call_deferred()
 	world = WorldLife.new(self); add_child(world)
 	# crew
 	var roster: Array = Campaign.m().get("crew", CREW)
@@ -302,6 +312,7 @@ func _ready() -> void:
 		if a == "close": set_view("close")
 		if a == "tinteract": add_child(load("res://scripts/test_interact.gd").new())
 		if a == "tworld": add_child(load("res://scripts/test_world.gd").new())
+		if a == "tview": add_child(load("res://scripts/test_view.gd").new())
 		if a.begins_with("tide="):
 			var tv := a.substr(5).split(",")
 			for c in crew:
@@ -448,8 +459,10 @@ func formation_slot(u: Unit) -> Vector3:
 	var i := others.find(u)
 	var back := -leader.forward()
 	var side := Vector3(back.z, 0, -back.x)
-	var offs := [back * 1.4 + side * 0.9, back * 1.4 - side * 0.9, back * 2.6]
-	return level.nearest_walkable(leader.position + offs[clampi(i, 0, 2)])
+	# close view: wide wings, so nobody walks into the lens behind the leader's shoulder
+	var offs := [back * 0.9 + side * 1.6, back * 0.9 - side * 1.6, back * 0.4 + side * 2.8, back * 0.4 - side * 2.8]
+	if view != "close": offs = [back * 1.4 + side * 0.9, back * 1.4 - side * 0.9, back * 2.6, back * 2.6 + side * 1.2]
+	return level.nearest_walkable(leader.position + offs[clampi(i, 0, offs.size() - 1)])
 
 # ------------------------------------------------------------------ selection & orders
 func select(list: Array) -> void:
@@ -949,6 +962,9 @@ func _update_objectives() -> void:
 func _process(dt: float) -> void:
 	voice_t -= dt
 	whistle_cd -= dt
+	# press-and-hold opens the orders menu while the finger is still down (slow frames can't turn a tap into a hold)
+	if touches.size() == 1 and not _dragged and not _lp_fired and _press_ms > 0 and Time.get_ticks_msec() - _press_ms > 520 and not paused:
+		_lp_fired = true; inter.long_press(_drag_start)
 	_camera(dt)
 	if planning: _plan_viz_tick()
 	if paused or ended or planning: return
@@ -1042,14 +1058,33 @@ func _camera(dt: float) -> void:
 		_piv_s = _piv_s.lerp(target, 1.0 - exp(-dt * 12.0))
 		var back := Vector3(sin(close_yaw), 0, cos(close_yaw))
 		var right := Vector3(-back.z, 0, back.x)
-		var want := _piv_s - back * 2.6 * cos(close_pitch) + Vector3(0, 2.6 * sin(close_pitch) + 0.15, 0) - right * 0.55
-		# spring arm: never through walls
+		var sh := 0.22 if portrait else 0.55
+		var arm := 2.3 if portrait else 2.6
+		var want := _piv_s - back * arm * cos(close_pitch) + Vector3(0, arm * sin(close_pitch) + 0.15, 0) - right * sh
+		# spring arm: never through walls — pull in instantly, ease back out slowly
+		var allowed := 1.0
 		var hit := ray(_piv_s, want)
-		if not hit.is_empty(): want = _piv_s + (hit.position - _piv_s) * 0.85
-		cam.position = want
-		cam.look_at(_piv_s + back * 4.0 - right * 0.55 + Vector3(0, -0.1, 0), Vector3.UP)
+		if not hit.is_empty(): allowed = clampf((hit.position - _piv_s).length() / max((want - _piv_s).length(), 0.01) * 0.85, 0.12, 1.0)
+		if allowed < _cam_reach: _cam_reach = allowed
+		else: _cam_reach += (allowed - _cam_reach) * (1.0 - exp(-2.5 * dt))
+		cam.position = _piv_s + (want - _piv_s) * _cam_reach
+		cam.look_at(_piv_s + back * (3.0 if portrait else 4.0) - right * sh + Vector3(0, -0.45 if portrait else -0.1, 0), Vector3.UP)
 	if shake > 0.0:
 		cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.15
+
+## Phone held upright or sideways: the HUD gets a tall layout and the cameras keep their width,
+## so neither view collapses into a narrow slice.
+func _apply_orientation() -> void:
+	var ws := DisplayServer.window_get_size()
+	portrait = ws.y > ws.x * 1.1
+	get_tree().root.content_scale_size = Vector2i(720, 1280) if portrait else Vector2i(1280, 720)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+	cam.fov = _fov()
+	if hud and hud.has_method("layout"): hud.layout(portrait)
+
+func _fov() -> float:
+	if view == "close": return 76.0 if portrait else 62.0
+	return 58.0 if portrait else 42.0
 
 func set_view(v: String) -> void:
 	view = v
@@ -1058,12 +1093,12 @@ func set_view(v: String) -> void:
 		close_yaw = leader.yaw; close_pitch = 0.12
 		_piv_s = leader.position + Vector3(0, 1.55, 0)
 		for c in crew: c.follow_leader = leader; c.order_lock = 0.0
-		cam.fov = 62.0
+		cam.fov = _fov()
 	else:
 		piv = leader.position if leader else piv
 		_piv_s = piv
 		for c in crew: c.follow_leader = null
-		cam.fov = 42.0
+		cam.fov = _fov()
 	hud.set_view(v)
 
 func focus(u: Unit) -> void:
@@ -1075,13 +1110,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		if ev.pressed:
 			touches[ev.index] = ev.position
-			if touches.size() == 1: _drag_start = ev.position; _dragged = false; _press_ms = Time.get_ticks_msec()
+			if touches.size() == 1: _drag_start = ev.position; _dragged = false; _press_ms = Time.get_ticks_msec(); _lp_fired = false
 			if touches.size() == 2: _pinch_d = touches.values()[0].distance_to(touches.values()[1])
 		else:
 			touches.erase(ev.index)
-			if touches.is_empty() and not _dragged:
-				if Time.get_ticks_msec() - _press_ms > 450: inter.long_press(ev.position)
-				else: _tap(ev.position)
+			if touches.is_empty() and not _dragged and not _lp_fired:
+				_tap_press_ms = _press_ms
+				_tap(ev.position)
+			if touches.is_empty(): _press_ms = 0
 	elif ev is InputEventScreenDrag:
 		touches[ev.index] = ev.position
 		if ev.position.distance_to(_drag_start) > 14.0: _dragged = true
@@ -1152,9 +1188,15 @@ func _tap(sp: Vector2) -> void:
 				_door_menu(d, sp); return
 		if selected.is_empty(): return
 		# double tap on the ground = run there (the first tap already set off at a walk)
-		var now_ms := Time.get_ticks_msec()
-		var dbl := now_ms - _last_tap_ms < 380 and sp.distance_to(_last_tap_pos) < 70.0
-		_last_tap_ms = -10000 if dbl else now_ms; _last_tap_pos = sp
+		# timed finger-down to finger-down, so a hitch while the first move is planned can't break it
+		var now_ms := _tap_press_ms if _tap_press_ms > 0 else Time.get_ticks_msec()
+		_tap_press_ms = 0
+		var fr := Engine.get_process_frames()
+		var dbl := (now_ms - _last_tap_ms < 600 or fr - _last_tap_frame <= 6) and sp.distance_to(_last_tap_pos) < 90.0 and _last_tap_ms > 0
+		# a third tap right after a run order keeps them running instead of dropping to a walk
+		if not dbl and now_ms - _run_ms < 600 and sp.distance_to(_last_tap_pos) < 90.0: return
+		_last_tap_ms = -10000 if dbl else now_ms; _last_tap_pos = sp; _last_tap_frame = -100 if dbl else fr
+		if dbl: _run_ms = now_ms
 		if planning:
 			var list := selected.filter(func(c): return c.can_act())
 			if dbl and _plan_last.size() > 0: list = _plan_last.filter(func(c): return is_instance_valid(c) and c.can_act())
