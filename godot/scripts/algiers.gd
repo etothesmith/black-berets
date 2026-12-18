@@ -23,6 +23,7 @@ func build() -> void:
 	M.fortwall = lv._tex_mat("res://assets/tex/plaster_cream.png", 5.0, 0.95, Color(1.0, 0.98, 0.94))
 	M.stone = lv._tex_mat("res://assets/tex/concrete.jpg", 9.0, 0.95, Color(0.86, 0.74, 0.58))
 	M.sand = lv._tex_mat("res://assets/tex/concrete.jpg", 14.0, 0.97, Color(0.8, 0.68, 0.5))
+	M.roof = lv._tex_mat("res://assets/tex/plaster_cream.png", 2.5, 0.97, Color(0.74, 0.71, 0.66))
 	M.blue = lv._m_color(Color(0.12, 0.32, 0.55), 0.6)
 	M.green = lv._m_color(Color(0.1, 0.3, 0.16), 0.8)
 	M.pink = lv._m_color(Color(0.62, 0.1, 0.36), 0.85)
@@ -95,11 +96,17 @@ func _casbah() -> void:
 		var x0: float = b[0]; var z0: float = b[1]; var x1: float = b[2]; var z1: float = b[3]
 		var h := rng.randf_range(4.5, 8.0)
 		lv.box(Vector3((x0 + x1) / 2, h / 2, (z0 + z1) / 2), Vector3(x1 - x0, h, z1 - z0), M.white)
-		lv.box(Vector3((x0 + x1) / 2, h + 0.15, (z0 + z1) / 2), Vector3(x1 - x0 + 0.3, 0.3, z1 - z0 + 0.3), M.wall, false, false)
+		lv.box(Vector3((x0 + x1) / 2, h + 0.15, (z0 + z1) / 2), Vector3(x1 - x0 + 0.3, 0.3, z1 - z0 + 0.3), M.roof, false, false)
+		_roof(x0, z0, x1, z1, h + 0.3, rng)
 		for k in 2:
 			var wx := x0 + (x1 - x0) * (0.3 + 0.4 * k)
-			lv.box(Vector3(wx, h * 0.55, z1 + 0.04), Vector3(0.9, 1.3, 0.06), M.blue, false, false)
-			lv.box(Vector3(wx, h * 0.55, z1 + 0.02), Vector3(0.7, 1.1, 0.04), lv.dress._emis(Color(1, 0.8, 0.5), Color(1, 0.75, 0.4), 0.9 if rng.randf() < 0.5 else 0.0), false, false)
+			# open louvred shutters either side of the window, a dark frame, the window between
+			for sd in [-1.0, 1.0]:
+				lv.box(Vector3(wx + sd * 0.6, h * 0.55, z1 + 0.05), Vector3(0.42, 1.2, 0.05), _shutter_mat(), false, false)
+			lv.box(Vector3(wx, h * 0.55, z1 + 0.015), Vector3(0.82, 1.22, 0.03), M.wood, false, false)
+			lv.box(Vector3(wx, h * 0.55, z1 + 0.03), Vector3(0.7, 1.1, 0.04), lv.dress._emis(Color(1, 0.8, 0.5), Color(1, 0.75, 0.4), 0.9 if rng.randf() < 0.5 else 0.0), false, false)
+			lv.box(Vector3(wx, h * 0.55, z1 + 0.06), Vector3(0.05, 1.1, 0.02), M.wood, false, false)
+			lv.box(Vector3(wx, h * 0.62, z1 + 0.06), Vector3(0.7, 0.05, 0.02), M.wood, false, false)
 	for p in [Vector3(-2, 4.0, 12), Vector3(12, 4.0, 11)]:
 		lv.lamp(p, Color(1.0, 0.72, 0.42), 1.3, 7.0)
 		lv.box(p + Vector3(0, 0.3, 0), Vector3(0.3, 0.4, 0.3), lv.dress._emis(Color(1, 0.8, 0.5), Color(1, 0.75, 0.4), 3.0), false, false)
@@ -376,3 +383,45 @@ func _spawns() -> void:
 	S.intro = [Vector3(60, 0, 40), Vector3(50, 0, 15)]
 	S.charge_spot = Vector3(77.6, 0, 21.0)
 	S.dogs = [[Vector3(44, 0, 24.0), [Vector3(44, 0, 24), Vector3(70, 0, 24)]]]
+
+static var _shut: StandardMaterial3D
+## painted blue louvres (slats with shadow lines), shared by every shutter
+static func _shutter_mat() -> StandardMaterial3D:
+	if _shut == null:
+		var im := Image.create(8, 32, false, Image.FORMAT_RGB8)
+		for y in 32:
+			var k := y % 4
+			var c := Color(0.16, 0.38, 0.62) if k == 0 else (Color(0.07, 0.17, 0.3) if k == 3 else Color(0.12, 0.31, 0.53))
+			for x in 8:
+				im.set_pixel(x, y, c.darkened(0.35) if x == 0 or x == 7 else c)
+		_shut = StandardMaterial3D.new(); _shut.albedo_texture = ImageTexture.create_from_image(im)
+		_shut.roughness = 0.6; _shut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return _shut
+
+## A lived-in Casbah roof terrace: a low parapet, a water cistern, laundry on a line, a rug airing.
+func _roof(x0: float, z0: float, x1: float, z1: float, y: float, rng: RandomNumberGenerator) -> void:
+	var cx := (x0 + x1) / 2; var cz := (z0 + z1) / 2
+	var w := x1 - x0 + 0.3; var d := z1 - z0 + 0.3
+	for e in [[Vector3(cx, y + 0.2, z0 - 0.1), Vector3(w, 0.4, 0.14)], [Vector3(cx, y + 0.2, z1 + 0.1), Vector3(w, 0.4, 0.14)],
+			[Vector3(x0 - 0.1, y + 0.2, cz), Vector3(0.14, 0.4, d)], [Vector3(x1 + 0.1, y + 0.2, cz), Vector3(0.14, 0.4, d)]]:
+		lv.box(e[0], e[1], M.white, false, false)
+	# cistern on short legs
+	var tx := x0 + 1.0 + rng.randf() * (x1 - x0 - 2.0); var tz := z0 + 1.0 + rng.randf() * 1.2
+	lv.dress._cyl(lv.dress._node(Vector3(tx, y, tz)), Vector3(0, 0.75, 0), 0.45, 0.9, M.steel)
+	lv.dress._cyl(lv.dress._node(Vector3(tx, y, tz)), Vector3(0, 0.15, 0), 0.5, 0.3, M.wood)
+	# a washing line with clothes
+	var lz := z1 - 1.2 - rng.randf() * 1.5
+	var lx0 := x0 + 0.8; var lx1 := minf(x1 - 0.8, lx0 + 4.5)
+	for lx in [lx0, lx1]: lv.box(Vector3(lx, y + 0.8, lz), Vector3(0.06, 1.6, 0.06), M.wood, false, false)
+	lv.box(Vector3((lx0 + lx1) / 2, y + 1.55, lz), Vector3(lx1 - lx0, 0.015, 0.015), M.steel, false, false)
+	var cols := [Color(0.92, 0.9, 0.84), Color(0.75, 0.2, 0.15), Color(0.2, 0.35, 0.6), Color(0.85, 0.7, 0.3), Color(0.9, 0.9, 0.9)]
+	var x := lx0 + 0.4
+	while x < lx1 - 0.4:
+		var cw := rng.randf_range(0.35, 0.7); var ch := rng.randf_range(0.45, 0.85)
+		lv.box(Vector3(x + cw / 2, y + 1.55 - ch / 2, lz), Vector3(cw, ch, 0.02), lv._m_color(cols[rng.randi() % cols.size()], 0.95), false, false)
+		x += cw + rng.randf_range(0.1, 0.35)
+	# a patterned rug laid out to air
+	if rng.randf() < 0.7:
+		var rug := lv._m_color([Color(0.55, 0.12, 0.1), Color(0.18, 0.22, 0.45), Color(0.6, 0.38, 0.12)][rng.randi() % 3], 0.95)
+		lv.box(Vector3(x1 - 1.6, y + 0.02, cz), Vector3(1.4, 0.02, 2.0), rug, false, false)
+		lv.box(Vector3(x1 - 1.6, y + 0.03, cz), Vector3(1.0, 0.02, 1.6), lv._m_color(Color(0.85, 0.75, 0.5), 0.95), false, false)

@@ -30,6 +30,13 @@ func _ready() -> void:
 			u.position = base + Vector3((i - (row.size() - 1) / 2.0) * 0.95, 0, 0); u.rotation.y = 0.0
 			if u.cone: u.cone.visible = false
 			u.play("Idle", 0.0)
+		if OS.get_cmdline_user_args().has("faces"):
+			for i in row.size():
+				var hp: Vector3 = row[i].position + Vector3(0, 1.62 * row[i].scale.y, 0)
+				g.cam.position = hp + Vector3(0.25, 0.05, 1.5); g.cam.look_at(hp, Vector3.UP); g.cam.fov = 30.0
+				await get_tree().create_timer(0.3).timeout
+				await _shot("/tmp/tv_face_%d.png" % i)
+			get_tree().quit(); return
 		for pair in [["front", 1.0], ["back", -1.0]]:
 			g.cam.position = base + Vector3(0, 1.2, 6.5 * pair[1]); g.cam.look_at(base + Vector3(0, 0.95, 0), Vector3.UP)
 			await get_tree().create_timer(0.6).timeout

@@ -48,12 +48,12 @@ const LOOK := {
 	"veil": {"skin": Color(0.6, 0.4, 0.26), "coat": Color(0.62, 0.45, 0.28), "cl": 0.42, "hair": Color(0.04, 0.03, 0.025), "hat": "wrap", "hc": Color(0.78, 0.55, 0.16), "h": 1.04},
 	"overlord": {"skin": Color(0.38, 0.23, 0.15), "hair": Color(0.06, 0.05, 0.045), "hat": "beret", "hc": Color(0.04, 0.04, 0.045), "h": 1.03},
 	"wren": {"skin": Color(0.42, 0.26, 0.16), "coat": Color(0.9, 0.9, 0.88), "cl": 0.45, "hair": Color(0.05, 0.035, 0.025), "hat": "bun", "h": 0.99},
-	"guard": {"skin": Color(0.86, 0.68, 0.56), "hair": Color(0.25, 0.17, 0.1), "hat": "field", "hc": Color(0.22, 0.24, 0.19), "h": 1.06},
-	"officer": {"skin": Color(0.84, 0.66, 0.55), "hair": Color(0.25, 0.17, 0.1), "hat": "peaked", "hc": Color(0.08, 0.1, 0.17), "h": 1.06},
-	"police": {"skin": Color(0.85, 0.67, 0.54), "hair": Color(0.25, 0.17, 0.1), "hat": "peaked", "hc": Color(0.07, 0.09, 0.16), "h": 1.06},
+	"guard": {"skin": Color(0.8, 0.6, 0.47), "hair": Color(0.25, 0.17, 0.1), "hat": "field", "hc": Color(0.22, 0.24, 0.19), "h": 1.06},
+	"officer": {"skin": Color(0.76, 0.56, 0.44), "hair": Color(0.25, 0.17, 0.1), "hat": "peaked", "hc": Color(0.08, 0.1, 0.17), "h": 1.06},
+	"police": {"skin": Color(0.82, 0.62, 0.49), "hair": Color(0.25, 0.17, 0.1), "hat": "peaked", "hc": Color(0.07, 0.09, 0.16), "h": 1.06},
 	"veil_uniform": {"skin": Color(0.6, 0.4, 0.26), "hair": Color(0.04, 0.03, 0.025), "hat": "field", "hc": Color(0.22, 0.24, 0.19), "h": 1.04},
-	"general": {"skin": Color(0.82, 0.62, 0.52), "coat": Color(0.6, 0.5, 0.36), "cl": 0.42, "hair": Color(0.55, 0.55, 0.55), "hat": "fedora", "hc": Color(0.36, 0.31, 0.25), "h": 1.06},
-	"scientist": {"skin": Color(0.87, 0.7, 0.6), "coat": Color(0.26, 0.17, 0.11), "cl": 0.45, "hair": Color(0.3, 0.2, 0.12), "hat": "fedora", "hc": Color(0.26, 0.17, 0.1), "h": 1.05},
+	"general": {"skin": Color(0.78, 0.57, 0.46), "coat": Color(0.6, 0.5, 0.36), "cl": 0.42, "hair": Color(0.55, 0.55, 0.55), "hat": "fedora", "hc": Color(0.36, 0.31, 0.25), "h": 1.06},
+	"scientist": {"skin": Color(0.83, 0.64, 0.53), "coat": Color(0.26, 0.17, 0.11), "cl": 0.45, "hair": Color(0.3, 0.2, 0.12), "hat": "fedora", "hc": Color(0.26, 0.17, 0.1), "h": 1.05},
 	"civ1": {"skin": Color(0.27, 0.16, 0.1), "coat": Color(0.42, 0.08, 0.12), "cl": 0.36, "hair": Color(0.6, 0.6, 0.6), "hat": "church", "hc": Color(0.88, 0.82, 0.66), "h": 0.98},
 	"civ2": {"skin": Color(0.28, 0.17, 0.1), "hair": Color(0.03, 0.025, 0.02), "hat": "afro_short", "h": 1.05},
 	"civ3": {"skin": Color(0.38, 0.24, 0.15), "hair": Color(0.36, 0.35, 0.34), "hat": "flat", "hc": Color(0.4, 0.4, 0.42), "h": 1.04},
@@ -66,6 +66,7 @@ static func shader() -> Shader:
 		_shader = Shader.new()
 		_shader.code = """
 shader_type spatial;
+const bool DBG = false;
 render_mode cull_disabled;
 uniform sampler2D art : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 base : source_color = vec3(0.3);
@@ -82,7 +83,8 @@ uniform vec3 rim_color : source_color = vec3(0.55, 0.6, 0.75);
 uniform float rim_amount = 0.25;
 void fragment() {
 	vec4 t = texture(art, UV);
-	float a = UV.x < 0.0 ? 0.0 : smoothstep(0.35, 0.85, t.a);
+	// transparent parts of the drawing hold the nearest cloth colour (bled in the PNGs), so use it as is
+	float a = UV.x < 0.0 ? 0.0 : 1.0;
 	vec3 c = mix(base, t.rgb, a);
 	// legs never wear the drawing's hands (they hang against the thighs in the art)
 	if (leg > 0.5) {
@@ -120,6 +122,7 @@ void fragment() {
 		ALBEDO = UV.x < -1.5 ? skin : c;
 	}
 	ROUGHNESS = 0.82;
+	if (DBG) { ALBEDO = UV.x >= 0.0 ? (t.a < 0.5 ? vec3(1,0,1) : (UV.x < 0.333 ? vec3(0.5) : (UV.x < 0.667 ? vec3(1,1,0) : vec3(0,1,1)))) : (UV.x > -1.5 ? vec3(1,0,0) : (UV.x > -2.5 ? vec3(0,1,0) : (UV.x > -3.5 ? vec3(0,0,1) : vec3(1,1,0)))); }
 	SPECULAR = 0.25;
 	// anyone right up against the lens dissolves (ordered dither, no sorting problems)
 	float camd = length(VERTEX);
@@ -131,7 +134,22 @@ void fragment() {
 	}
 	// readability rim (Mimimi rule: characters pop against the night)
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = rim_color * f * rim_amount;
+	vec3 rim = rim_color * f * rim_amount;
+	// skin: the night fill light is flat, so give faces and hands their own form —
+	// light from above and from the viewer, darker under the chin and round the sides,
+	// and warm (blood under the skin) where the blue light would turn pale skin lavender
+	if (UV.x < -1.5 && UV.x > -3.5) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float top = smoothstep(-0.7, 0.75, wn.y);
+		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float form = mix(0.66, 1.0, top) * mix(0.8, 1.0, facing);
+		ALBEDO *= form;
+		float lum = dot(skin, vec3(0.3, 0.59, 0.11));
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(1.03, 0.97, 0.93), smoothstep(0.35, 0.65, lum));
+		EMISSION = ALBEDO * vec3(0.11, 0.06, 0.04) * form + rim * vec3(1.0, 0.82, 0.7) * 0.6;
+	} else {
+		EMISSION = rim;
+	}
 }
 """
 	return _shader
@@ -382,7 +400,10 @@ static func _meta(key: String) -> Dictionary:
 	return JSON.parse_string(f.get_as_text())
 
 ## Pose the arms to the drawing's angle, then project the three views onto the skinned (posed) body.
+static var _art: Image
 static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
+	_art = load("res://assets/outfits/%s.png" % key).get_image()
+	if _art.is_compressed(): _art.decompress()
 	var real_body := mi.name == "Body"
 	var meta := _meta(key)
 	var P: Array = meta["panels"]
@@ -531,6 +552,22 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 						sc = clamp(float(hwa[row]) / mw, 0.6, 1.25)
 				var px := float(pan["cx"]) + hx * kk * sc
 				var py := float(pan["bot"]) - p.y * kk
+				# the drawing is narrower than the body in places (round the collar, under the arms):
+				# slide a sample that lands on empty background inward onto the nearest painted cloth
+				if is_arm[vi] == 0 and is_leg[vi] == 0 and px >= 2.0 and px <= PW - 2.0:
+					var ix := int(view * PW + px); var iy := clampi(int(float(pan["bot"]) - p.y * kk), 0, _art.get_height() - 1)
+					if py < float(pan["neck"]) + 90.0:
+						# beside the neck the gap is sky above the shoulder: slide down onto the collar
+						var dn := 0
+						while dn < 70 and _art.get_pixel(clampi(ix, 0, _art.get_width() - 1), clampi(iy + dn, 0, _art.get_height() - 1)).a < 0.5:
+							dn += 2
+						if dn > 0 and dn < 70: py += dn
+					else:
+						var dirx := 1 if px < float(pan["cx"]) else -1
+						var step := 0
+						while step < 40 and _art.get_pixel(clampi(ix + dirx * step, 0, _art.get_width() - 1), iy).a < 0.5:
+							step += 2
+						if step > 0 and step < 40: px += dirx * step
 				var u := (view * PW + px) / (PW * 3.0)
 				var vv := py / PH
 				if px < 2.0 or px > PW - 2.0: u = -1.0
@@ -554,6 +591,15 @@ static func _bake(key: String, mi: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
 					oC[t + q] = Color(0, hn, clampf(p.x / head_w * 0.5 + 0.5, 0.0, 1.0), clampf(N[vi].z * 0.5 + 0.5, 0.0, 1.0))
 				for j in nb:
 					oB[(t + q) * nb + j] = B[vi * nb + j]; oW[(t + q) * nb + j] = W[vi * nb + j]
+			# one region per triangle: a corner of bare skin next to painted cloth would blend the
+			# region codes and draw a dark unpainted band at the seam (the old ring round every neck)
+			var has_skin := false; var has_art := false
+			for q in 3:
+				var ux := oU[t + q].x
+				if is_equal_approx(ux, -2.0) or is_equal_approx(ux, -3.0): has_skin = true
+				elif ux >= 0.0 or is_equal_approx(ux, -1.0): has_art = true
+			if has_skin and has_art:
+				for q in 3: oU[t + q] = Vector2(-2.0, oU[t + q].y)
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = oV; arr[Mesh.ARRAY_NORMAL] = oN; arr[Mesh.ARRAY_TEX_UV] = oU
 		arr[Mesh.ARRAY_COLOR] = oC

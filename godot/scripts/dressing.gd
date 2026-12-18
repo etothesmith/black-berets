@@ -139,8 +139,19 @@ func poster(p: Vector3, rot: float, size: Vector2, col: Color, text := "") -> vo
 	_box(n, Vector3.ZERO, Vector3(size.x + 0.06, size.y + 0.06, 0.03), M.dark)
 	_box(n, Vector3(0, 0, 0.018), Vector3(size.x, size.y, 0.01), _m(col, 0.85))
 	if text != "":
-		var lb := Label3D.new(); lb.text = text; lb.font_size = 48; lb.pixel_size = 0.004 * size.x
-		lb.modulate = Color(0.95, 0.92, 0.82); lb.position = Vector3(0, 0, 0.03); lb.outline_size = 0
+		var lb := Label3D.new(); lb.text = text; lb.font_size = 48
+		# size the lettering so the wrapped text fits inside the board (about 27 px a letter, 60 px a line)
+		var px := 0.004 * size.x
+		for i in 12:
+			var per_line := floorf(size.x * 0.85 / px / 31.0)
+			var lines := ceilf(float(text.length()) / maxf(per_line, 1.0)) + 0.6
+			if lines * 66.0 * px <= size.y * 0.8: break
+			px *= 0.88
+		lb.pixel_size = px
+		# ink that reads against the board: dark on a light board, cream on a dark one
+		var lum := col.r * 0.3 + col.g * 0.59 + col.b * 0.11
+		lb.modulate = Color(0.12, 0.08, 0.06) if lum > 0.5 else Color(0.95, 0.92, 0.82)
+		lb.position = Vector3(0, 0, 0.03); lb.outline_size = 0
 		lb.autowrap_mode = TextServer.AUTOWRAP_WORD; lb.width = size.x / lb.pixel_size * 0.9
 		n.add_child(lb)
 
@@ -157,13 +168,15 @@ func palm(p: Vector3, h := 11.0) -> void:
 		c.rotation.z = 0.04
 		top = lean * h + Vector3(sin(2.0) * 0.25, 0, 0)
 	_cyl(n, top + Vector3(0, -0.3, 0), 0.35, 0.8, M.trunk)
-	for i in 14:
-		var a := TAU * i / 14.0 + randf() * 0.2
-		var f := Node3D.new(); f.position = top; f.rotation = Vector3(0, a, 0); n.add_child(f)
-		var droop := randf_range(-0.6, 0.15)
-		var leaf := _box(f, Vector3(0, 0, 1.15), Vector3(0.55, 0.03, 2.3), M.frond)
-		leaf.rotation.x = -droop
-		leaf.position.y = sin(droop) * 1.1
+	# feathered fronds: an arching, V-folded midrib with cut-out leaflets (one shared mesh)
+	var fm := _frond_mesh()
+	for i in 16:
+		var a := TAU * i / 16.0 + randf() * 0.25
+		var f := MeshInstance3D.new(); f.mesh = fm; f.position = top
+		var up := randf_range(-0.35, 0.55) if i % 2 == 0 else randf_range(-0.1, 0.35)
+		f.rotation = Vector3(up, a, randf_range(-0.15, 0.15))
+		var sc := randf_range(0.85, 1.15); f.scale = Vector3(sc, sc, sc)
+		n.add_child(f)
 	lv.block_rect(p.x - 0.3, p.z - 0.3, p.x + 0.3, p.z + 0.3)
 
 func hydrant(p: Vector3) -> void:
@@ -378,3 +391,46 @@ func weather_tick() -> void:
 		var dir := Vector3(sin(yaw), 0, cos(yaw))
 		mi.global_position = p - dir * 2.4    # the reflection runs toward the viewer
 		mi.rotation = Vector3(0, yaw, 0)
+
+static var _frond: ArrayMesh
+## One palm frond: 2.8 m midrib arching down, leaflets cut out of a generated texture, folded in a shallow V.
+static func _frond_mesh() -> ArrayMesh:
+	if _frond: return _frond
+	var W := 64; var H := 256
+	var im := Image.create(W, H, true, Image.FORMAT_RGBA8)
+	for y in H:
+		var v := float(y) / H
+		var span := sin(PI * clampf(v * 1.15, 0.0, 1.0)) * 0.5            # leaflet length along the frond
+		for x in W:
+			var u := absf(float(x) / (W - 1) - 0.5)
+			var leaflet := fposmod(v * 46.0 - u * 5.0, 1.0) < 0.5 and u < span
+			var rib := u < 0.025
+			if leaflet or rib:
+				var k := 0.75 + 0.35 * (1.0 - u / 0.5) - 0.2 * fposmod(v * 46.0 - u * 5.0, 1.0)
+				var c := Color(0.13, 0.27, 0.1) * k if not rib else Color(0.32, 0.3, 0.14)
+				im.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
+			else:
+				im.set_pixel(x, y, Color(0.12, 0.24, 0.09, 0.0))
+	im.generate_mipmaps()
+	var mat := StandardMaterial3D.new(); mat.albedo_texture = ImageTexture.create_from_image(im)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mat.alpha_scissor_threshold = 0.5
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.roughness = 0.85
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var L := 2.8; var segs := 10; var half := 0.75
+	for i in segs:
+		for j in 2:
+			var t0 := float(i) / segs; var t1 := float(i + 1) / segs
+			var s0 := -1.0 if j == 0 else 0.0; var s1 := s0 + 1.0
+			var quad: Array = []
+			for tv in [[t0, s0], [t0, s1], [t1, s1], [t1, s0]]:
+				var t: float = tv[0]; var sx: float = tv[1]
+				var z := L * t; var y := 0.35 * t - 1.25 * t * t     # rises, then arches down
+				var fold := 0.12 * (1.0 - absf(sx)) * (1.0 - t)       # V fold, flattening to the tip
+				quad.append([Vector3(sx * half, y + fold, z), Vector2(0.5 + sx * 0.5, t)])
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(quad[idx][1]); st.add_vertex(quad[idx][0])
+	st.generate_normals()
+	st.set_material(mat)
+	_frond = st.commit()
+	return _frond
